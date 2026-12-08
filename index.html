@@ -1,0 +1,4256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>食材から探す！料理候補＆1人分材料リスト</title>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* =====================================================================
+       デザインカスタマイズ用 CSSカスタムプロパティ（:root変数）
+       色・角丸・影・余白などをここから簡単に調整できます
+    ===================================================================== */
+    :root {
+      --bg-page: #fdfaf5;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f7f2e8;
+      --bg-accent-soft: #fff2e6;
+      --text-primary: #27231f;
+      --text-secondary: #685f56;
+      --text-muted: #8c8277;
+      --accent-primary: #e06d2b;
+      --accent-primary-hover: #c85a1c;
+      --accent-secondary: #2e7d5b;
+      --accent-secondary-soft: #e6f4ee;
+      --warn-soft: #fef6e4;
+      --warn-text: #9a5b00;
+      --border-color: #eadfd0;
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --shadow-card: 0 6px 20px rgba(62, 43, 24, 0.05);
+      --shadow-float: 0 12px 30px rgba(62, 43, 24, 0.12);
+    }
+
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: "Noto Sans JP", "Inter", sans-serif;
+      line-height: 1.6;
+    }
+
+    .app-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+
+    .sub-panel {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .btn-primary {
+      background-color: var(--accent-primary);
+      color: #ffffff;
+      border-radius: var(--radius-sm);
+      transition: background-color 0.18s ease, transform 0.12s ease;
+    }
+    .btn-primary:hover {
+      background-color: var(--accent-primary-hover);
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+    .btn-secondary:hover {
+      background-color: var(--bg-accent-soft);
+      border-color: var(--accent-primary);
+    }
+
+    /* 食材チェックチップ */
+    .ingredient-chip {
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border-radius: 9999px;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .ingredient-chip:hover {
+      border-color: var(--accent-primary);
+      background-color: var(--bg-accent-soft);
+    }
+    .ingredient-chip.is-selected {
+      background-color: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 3px 10px rgba(224, 109, 43, 0.25);
+    }
+
+    /* 料理候補カード */
+    .dish-card {
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-surface);
+      border-radius: var(--radius-md);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dish-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-primary);
+      box-shadow: var(--shadow-float);
+    }
+    .dish-card.is-active {
+      border-color: var(--accent-primary);
+      background-color: var(--bg-accent-soft);
+    }
+
+    /* ステータスバッジ */
+    .badge-can-make {
+      background-color: var(--accent-secondary-soft);
+      color: var(--accent-secondary);
+    }
+    .badge-almost {
+      background-color: var(--warn-soft);
+      color: var(--warn-text);
+    }
+    .badge-need-more {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+
+    /* 広告枠スタイル */
+    .ad-box {
+      background: linear-gradient(135deg, #fffaf2 0%, #fff0dc 100%);
+      border: 1.5px dashed #e3a869;
+      border-radius: var(--radius-md);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- =====================================================================
+       ヘッダーエリア（一覧画面・詳細画面の2画面切替に対応）
+  ===================================================================== -->
+  <header class="border-b border-[var(--border-color)] bg-[var(--bg-surface)] sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-base sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] truncate">
+          🍳 食材から探す！料理候補＆1人分材料リスト
+        </h1>
+        <p id="headerSubtitle" class="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5 truncate">
+          9分類のタブから家にある食材をチェックすると、作れる料理候補と1人分の材料が表示されます
+        </p>
+      </div>
+      <button
+        type="button"
+        id="headerBackBtn"
+        class="hidden btn-secondary px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer shrink-0"
+      >
+        ← 料理候補に戻る
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+    <!-- 画面内通知バナー（alert()は一切使用しない） -->
+    <div
+      id="noticeBanner"
+      class="hidden mb-4 sub-panel px-4 py-3 text-xs sm:text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
+      role="status"
+    >
+      <span id="noticeBannerText"></span>
+      <button
+        type="button"
+        id="closeNoticeBtn"
+        class="text-xs font-bold text-[var(--accent-primary)] cursor-pointer shrink-0 p-1"
+      >
+        閉じる
+      </button>
+    </div>
+
+    <!-- ===================================================================
+         画面1：食材チェック＆料理候補一覧画面
+    =================================================================== -->
+    <div id="listView" class="space-y-6">
+      <!-- 1. 食材の在庫選択（9分類タブ切り替え・「すべて」タブなし） -->
+      <section class="app-card p-4 sm:p-6" aria-labelledby="ingredientsHeading">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 id="ingredientsHeading" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+              ① 家にある食材をチェック（全165品・9分類）
+            </h2>
+            <span
+              id="selectedCountBadge"
+              class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--bg-accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/25"
+            >
+              選択中の在庫：0品
+            </span>
+          </div>
+          <button
+            type="button"
+            id="clearAllBtn"
+            class="btn-secondary px-3.5 py-2 text-xs sm:text-sm font-medium cursor-pointer"
+          >
+            選択中の在庫をクリア
+          </button>
+        </div>
+
+        <div class="mb-4">
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] mb-2.5">
+            分類タブを押して家にある食材をタップしてください。食材がなくても「おつまみ・副菜」や「少ない食材でOK」からすぐ探せます。
+          </p>
+          <div id="categoryTabs" class="flex flex-wrap gap-2" role="tablist" aria-label="食材の分類"></div>
+        </div>
+
+        <div id="ingredientChecklist" class="flex flex-wrap gap-2 sm:gap-2.5"></div>
+      </section>
+
+      <!-- 2. 料理候補の一覧＆献立おまかせ支援 -->
+      <section class="app-card p-4 sm:p-6" aria-labelledby="dishesHeading">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 id="dishesHeading" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+              ② 料理候補の一覧（和食・中華・フレンチ・おつまみ・副菜 全145品）
+            </h2>
+            <p class="text-xs text-[var(--text-secondary)] mt-0.5">
+              献立を考えるのが面倒なときは「おまかせで1品選ぶ」を押すとすぐ1品決まります。
+            </p>
+          </div>
+          <span id="dishCountText" class="text-xs font-medium text-[var(--text-muted)]"></span>
+        </div>
+
+        <!-- 表示フィルター＆おまかせボタン -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex flex-wrap gap-2" role="group" aria-label="料理候補の表示フィルター">
+            <button
+              type="button"
+              data-filter="all"
+              class="filter-btn btn-primary px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              すべて
+            </button>
+            <button
+              type="button"
+              data-filter="can_or_almost"
+              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              作れる・あと少し
+            </button>
+            <button
+              type="button"
+              data-filter="side_snack"
+              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              おつまみ・副菜
+            </button>
+            <button
+              type="button"
+              data-filter="few_ingredients"
+              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              少ない食材でOK
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="randomDishBtn"
+            class="btn-primary px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <span aria-hidden="true">🎲</span>
+            <span>おまかせで1品選ぶ</span>
+          </button>
+        </div>
+
+        <div id="dishList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+    </div>
+
+    <!-- ===================================================================
+         画面2：料理詳細（1人分の必要な材料・作り方切替・ランダム広告）画面
+    =================================================================== -->
+    <div id="detailView" class="hidden max-w-3xl mx-auto space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          id="backToListBtn"
+          class="btn-secondary px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
+        >
+          <span aria-hidden="true">←</span>
+          <span>料理候補に戻る</span>
+        </button>
+        <span class="text-xs font-medium text-[var(--text-muted)]">1人分の材料＆作り方</span>
+      </div>
+
+      <section class="app-card p-4 sm:p-7 space-y-6" aria-labelledby="detailHeading">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] pb-3">
+          <h2 id="detailHeading" class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+            1人分に必要な材料
+          </h2>
+          <span class="text-xs text-[var(--text-muted)]">調味料は不足判定から除外</span>
+        </div>
+
+        <!-- 選択料理の詳細表示エリア -->
+        <div id="dishDetailContainer"></div>
+
+        <!-- 1人分の材料の下に配置する「作り方を見る / 隠す」トグルボタンと手順表示 -->
+        <div id="stepsSection" class="space-y-3 pt-1">
+          <button
+            type="button"
+            id="toggleStepsBtn"
+            aria-expanded="false"
+            aria-controls="cookingStepsPanel"
+            class="btn-secondary w-full sm:w-auto px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2"
+          >
+            <span aria-hidden="true">📖</span>
+            <span id="toggleStepsLabel">作り方を見る</span>
+          </button>
+
+          <div
+            id="cookingStepsPanel"
+            class="hidden sub-panel p-4 sm:p-5 space-y-2.5"
+            aria-label="作り方の手順"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-[var(--text-primary)]">作り方の手順（1人分目安）</h4>
+              <span class="text-[11px] text-[var(--text-muted)]">タップで開閉できます</span>
+            </div>
+            <ol id="cookingStepsList" class="space-y-2 text-xs sm:text-sm text-[var(--text-primary)]"></ol>
+          </div>
+        </div>
+
+        <!-- ランダム広告エリア（HTML内に埋め込んだ5つのURLからランダム選択） -->
+        <div id="adSection" class="ad-box p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-block px-2 py-0.5 text-[11px] font-bold rounded bg-[#e06d2b] text-white">
+                PR
+              </span>
+              <span id="adSlotLabel" class="text-xs font-bold text-[var(--text-secondary)]">
+                おすすめ情報
+              </span>
+            </div>
+            <button
+              type="button"
+              id="rerollAdBtn"
+              class="btn-secondary px-3 py-1.5 text-xs font-medium cursor-pointer"
+            >
+              別の広告を表示
+            </button>
+          </div>
+
+          <div class="bg-white/90 border border-[#ead4b8] rounded-xl p-3.5 sm:p-4 space-y-2">
+            <div class="text-xs font-semibold text-[var(--text-muted)]">
+              ピックアップリンク
+            </div>
+            <div
+              id="currentAdUrlDisplay"
+              class="text-xs sm:text-sm font-mono break-all text-[var(--text-primary)] bg-[var(--bg-subtle)] px-3 py-2 rounded-lg"
+            ></div>
+            <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+              <a
+                id="currentAdLink"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                class="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold"
+              >
+                <span>広告ページを開く</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <span class="text-[11px] text-[var(--text-muted)]">
+                ※詳細画面を開くたびにランダムで切り替わります
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border-color)] flex justify-start">
+          <button
+            type="button"
+            id="bottomBackToListBtn"
+            class="btn-primary px-5 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
+          >
+            <span aria-hidden="true">←</span>
+            <span>料理候補に戻る</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       データ定義（165食材・9分類 / 145料理・作り方 / 5枠ランダム広告URL）＆ロジック
+  ===================================================================== -->
+  <script>
+    /**
+     * HTML内に埋め込む5つの広告URL
+     */
+    const EMBEDDED_AD_URLS = [
+      'https://example.com/ad-1-kitchen-basics',
+      'https://example.com/ad-2-japanese-pantry',
+      'https://example.com/ad-3-chinese-wok',
+      'https://example.com/ad-4-french-bistro',
+      'https://example.com/ad-5-quick-snacks',
+    ];
+
+    /**
+     * 9つの食材カテゴリ（「すべて」タブなし・先頭カテゴリが初期選択）
+     */
+    const INGREDIENT_CATEGORIES = [
+      '肉',
+      '野菜',
+      '魚介',
+      '卵・豆腐・大豆',
+      '穀物・麺',
+      '乾物・海藻',
+      '乳製品',
+      '加工食品',
+      '調味料',
+    ];
+
+    /**
+     * 調味料名称セット（isSeasoning判定補助用）
+     */
+    const SEASONING_NAMES = new Set([
+      '醤油',
+      'みりん',
+      '料理酒',
+      '砂糖',
+      '塩',
+      '黒こしょう',
+      '白こしょう',
+      'サラダ油',
+      'ごま油',
+      'オリーブオイル',
+      'バター',
+      '味噌',
+      '白味噌',
+      '赤味噌',
+      'だしの素',
+      '鶏ガラスープの素',
+      'コンソメ',
+      'めんつゆ',
+      'ポン酢',
+      '酢',
+      '米酢',
+      '白ワインビネガー',
+      'マヨネーズ',
+      'ケチャップ',
+      'ウスターソース',
+      '中濃ソース',
+      'オイスターソース',
+      '豆板醤',
+      '甜麺醤',
+      'ラー油',
+      'マスタード',
+      'カレー粉',
+      'クミン',
+      'タイム',
+      'ローズマリー',
+      'パセリ',
+      'ローリエ',
+      '白すりごま',
+      '黒ごま',
+      '七味唐辛子',
+      '一味唐辛子',
+      'わさび',
+      '柚子胡椒',
+      'レモン汁',
+    ]);
+
+    /**
+     * 1. 食材マスタ（全165品・9分類）
+     */
+    const INGREDIENTS = [
+      // 肉（18品）
+      { name: '鶏もも肉', category: '肉' },
+      { name: '鶏むね肉', category: '肉' },
+      { name: '鶏ささみ', category: '肉' },
+      { name: '鶏ひき肉', category: '肉' },
+      { name: '手羽元', category: '肉' },
+      { name: '手羽先', category: '肉' },
+      { name: '豚バラ肉', category: '肉' },
+      { name: '豚ロース切り身', category: '肉' },
+      { name: '豚こま切れ肉', category: '肉' },
+      { name: '豚ヒレ肉', category: '肉' },
+      { name: '豚ひき肉', category: '肉' },
+      { name: '合いびき肉', category: '肉' },
+      { name: '牛バラ肉', category: '肉' },
+      { name: '牛もも肉', category: '肉' },
+      { name: '牛肉切り落とし', category: '肉' },
+      { name: '牛すじ', category: '肉' },
+      { name: '合鴨ロース', category: '肉' },
+      { name: 'ラムチョップ', category: '肉' },
+
+      // 野菜（32品）
+      { name: '玉ねぎ', category: '野菜' },
+      { name: '長ねぎ', category: '野菜' },
+      { name: '万能ねぎ', category: '野菜' },
+      { name: 'にんじん', category: '野菜' },
+      { name: 'じゃがいも', category: '野菜' },
+      { name: 'さつまいも', category: '野菜' },
+      { name: '里芋', category: '野菜' },
+      { name: '大根', category: '野菜' },
+      { name: 'キャベツ', category: '野菜' },
+      { name: '白菜', category: '野菜' },
+      { name: 'ほうれん草', category: '野菜' },
+      { name: '小松菜', category: '野菜' },
+      { name: 'チンゲン菜', category: '野菜' },
+      { name: 'ブロッコリー', category: '野菜' },
+      { name: 'カリフラワー', category: '野菜' },
+      { name: 'ピーマン', category: '野菜' },
+      { name: 'パプリカ', category: '野菜' },
+      { name: 'なす', category: '野菜' },
+      { name: 'トマト', category: '野菜' },
+      { name: 'ミニトマト', category: '野菜' },
+      { name: 'きゅうり', category: '野菜' },
+      { name: 'レタス', category: '野菜' },
+      { name: 'アボカド', category: '野菜' },
+      { name: 'セロリ', category: '野菜' },
+      { name: 'アスパラガス', category: '野菜' },
+      { name: 'ズッキーニ', category: '野菜' },
+      { name: 'もやし', category: '野菜' },
+      { name: 'ニラ', category: '野菜' },
+      { name: 'しめじ', category: '野菜' },
+      { name: 'えのき', category: '野菜' },
+      { name: 'まいたけ', category: '野菜' },
+      { name: 'エリンギ', category: '野菜' },
+
+      // 魚介（18品）
+      { name: '鮭切り身', category: '魚介' },
+      { name: 'さば切り身', category: '魚介' },
+      { name: 'ぶり切り身', category: '魚介' },
+      { name: 'たら切り身', category: '魚介' },
+      { name: 'あじ切り身', category: '魚介' },
+      { name: 'いわし', category: '魚介' },
+      { name: 'まぐろ刺身', category: '魚介' },
+      { name: 'サーモン刺身', category: '魚介' },
+      { name: 'かつおたたき', category: '魚介' },
+      { name: 'たい切り身', category: '魚介' },
+      { name: 'むきえび', category: '魚介' },
+      { name: '殻付きえび', category: '魚介' },
+      { name: 'いか', category: '魚介' },
+      { name: 'たこゆで足', category: '魚介' },
+      { name: 'ほたて貝柱', category: '魚介' },
+      { name: 'あさり', category: '魚介' },
+      { name: 'しらす干し', category: '魚介' },
+      { name: '明太子', category: '魚介' },
+
+      // 卵・豆腐・大豆（12品）
+      { name: '卵', category: '卵・豆腐・大豆' },
+      { name: 'うずらの卵', category: '卵・豆腐・大豆' },
+      { name: '木綿豆腐', category: '卵・豆腐・大豆' },
+      { name: '絹ごし豆腐', category: '卵・豆腐・大豆' },
+      { name: '厚揚げ', category: '卵・豆腐・大豆' },
+      { name: '油揚げ', category: '卵・豆腐・大豆' },
+      { name: 'がんもどき', category: '卵・豆腐・大豆' },
+      { name: '納豆', category: '卵・豆腐・大豆' },
+      { name: '枝豆', category: '卵・豆腐・大豆' },
+      { name: '大豆水煮', category: '卵・豆腐・大豆' },
+      { name: 'ひよこ豆水煮', category: '卵・豆腐・大豆' },
+      { name: '豆乳', category: '卵・豆腐・大豆' },
+
+      // 穀物・麺（16品）
+      { name: 'ごはん', category: '穀物・麺' },
+      { name: '玄米ごはん', category: '穀物・麺' },
+      { name: 'もち', category: '穀物・麺' },
+      { name: '食パン', category: '穀物・麺' },
+      { name: 'フランスパン', category: '穀物・麺' },
+      { name: 'うどん', category: '穀物・麺' },
+      { name: '冷凍うどん', category: '穀物・麺' },
+      { name: 'そば', category: '穀物・麺' },
+      { name: 'そうめん', category: '穀物・麺' },
+      { name: '中華麺', category: '穀物・麺' },
+      { name: '春雨', category: '穀物・麺' },
+      { name: 'スパゲッティ', category: '穀物・麺' },
+      { name: 'ペンネ', category: '穀物・麺' },
+      { name: 'マカロニ', category: '穀物・麺' },
+      { name: '餃子の皮', category: '穀物・麺' },
+      { name: 'ワンタンの皮', category: '穀物・麺' },
+
+      // 乾物・海藻（12品）
+      { name: 'カットわかめ', category: '乾物・海藻' },
+      { name: '乾燥ひじき', category: '乾物・海藻' },
+      { name: '焼きのり', category: '乾物・海藻' },
+      { name: '韓国のり', category: '乾物・海藻' },
+      { name: 'とろろ昆布', category: '乾物・海藻' },
+      { name: 'だし昆布', category: '乾物・海藻' },
+      { name: 'かつお節', category: '乾物・海藻' },
+      { name: '干ししいたけ', category: '乾物・海藻' },
+      { name: '切り干し大根', category: '乾物・海藻' },
+      { name: '高野豆腐', category: '乾物・海藻' },
+      { name: '桜えび', category: '乾物・海藻' },
+      { name: 'フライドオニオン', category: '乾物・海藻' },
+
+      // 乳製品（9品）
+      { name: '牛乳', category: '乳製品' },
+      { name: '生クリーム', category: '乳製品' },
+      { name: 'とろけるチーズ', category: '乳製品' },
+      { name: '粉チーズ', category: '乳製品' },
+      { name: 'カマンベールチーズ', category: '乳製品' },
+      { name: 'クリームチーズ', category: '乳製品' },
+      { name: 'モッツァレラチーズ', category: '乳製品' },
+      { name: '無塩バター', category: '乳製品' },
+      { name: 'プレーンヨーグルト', category: '乳製品' },
+
+      // 加工食品（12品）
+      { name: 'ベーコン', category: '加工食品' },
+      { name: 'ウインナー', category: '加工食品' },
+      { name: 'ハム', category: '加工食品' },
+      { name: 'ツナ缶', category: '加工食品' },
+      { name: 'さば水煮缶', category: '加工食品' },
+      { name: 'コーン缶', category: '加工食品' },
+      { name: 'ホールトマト缶', category: '加工食品' },
+      { name: 'ちくわ', category: '加工食品' },
+      { name: 'かまぼこ', category: '加工食品' },
+      { name: '魚肉ソーセージ', category: '加工食品' },
+      { name: '梅干し', category: '加工食品' },
+      { name: 'キムチ', category: '加工食品' },
+
+      // 調味料（44品）
+      { name: '醤油', category: '調味料' },
+      { name: 'みりん', category: '調味料' },
+      { name: '料理酒', category: '調味料' },
+      { name: '砂糖', category: '調味料' },
+      { name: '塩', category: '調味料' },
+      { name: '黒こしょう', category: '調味料' },
+      { name: '白こしょう', category: '調味料' },
+      { name: 'サラダ油', category: '調味料' },
+      { name: 'ごま油', category: '調味料' },
+      { name: 'オリーブオイル', category: '調味料' },
+      { name: 'バター', category: '調味料' },
+      { name: '味噌', category: '調味料' },
+      { name: '白味噌', category: '調味料' },
+      { name: '赤味噌', category: '調味料' },
+      { name: 'だしの素', category: '調味料' },
+      { name: '鶏ガラスープの素', category: '調味料' },
+      { name: 'コンソメ', category: '調味料' },
+      { name: 'めんつゆ', category: '調味料' },
+      { name: 'ポン酢', category: '調味料' },
+      { name: '酢', category: '調味料' },
+      { name: '米酢', category: '調味料' },
+      { name: '白ワインビネガー', category: '調味料' },
+      { name: 'マヨネーズ', category: '調味料' },
+      { name: 'ケチャップ', category: '調味料' },
+      { name: 'ウスターソース', category: '調味料' },
+      { name: '中濃ソース', category: '調味料' },
+      { name: 'オイスターソース', category: '調味料' },
+      { name: '豆板醤', category: '調味料' },
+      { name: '甜麺醤', category: '調味料' },
+      { name: 'ラー油', category: '調味料' },
+      { name: 'マスタード', category: '調味料' },
+      { name: 'カレー粉', category: '調味料' },
+      { name: 'クミン', category: '調味料' },
+      { name: 'タイム', category: '調味料' },
+      { name: 'ローズマリー', category: '調味料' },
+      { name: 'パセリ', category: '調味料' },
+      { name: 'ローリエ', category: '調味料' },
+      { name: '白すりごま', category: '調味料' },
+      { name: '黒ごま', category: '調味料' },
+      { name: '七味唐辛子', category: '調味料' },
+      { name: '一味唐辛子', category: '調味料' },
+      { name: 'わさび', category: '調味料' },
+      { name: '柚子胡椒', category: '調味料' },
+      { name: 'レモン汁', category: '調味料' },
+    ];
+
+    /**
+     * 料理データ向けの簡潔な作り方手順を生成するヘルパー
+     */
+    function buildDefaultSteps(dish) {
+      const nonSeasoning = (dish.ingredients || [])
+        .filter((i) => !SEASONING_NAMES.has(i.name) && i.isSeasoning !== true)
+        .map((i) => i.name);
+      const seasonings = (dish.ingredients || [])
+        .filter((i) => SEASONING_NAMES.has(i.name) || i.isSeasoning === true)
+        .map((i) => `${i.name}（${i.amount}）`);
+
+      const mainText = nonSeasoning.length > 0 ? nonSeasoning.join('・') : '材料';
+      const condText = seasonings.length > 0 ? seasonings.join('、') : 'お好みの調味料';
+
+      if (dish.isSideOrSnack || dish.category === 'おつまみ' || dish.category === '副菜') {
+        return [
+          `${mainText}を食べやすい大きさ（またはそのまま使える状態）に整えます。`,
+          `耐熱容器やボウル・フライパンでサッと加熱または和えます。`,
+          `${condText}で味を整え、器に盛って完成です（目安：${dish.prepTime || '5分'}）。`,
+        ];
+      }
+
+      return [
+        `${mainText}を1人分用に食べやすい大きさへ切ります。`,
+        `フライパンや鍋に油またはだし・水を準備し、火の通りにくい食材から加熱します。`,
+        `${condText}を加えて全体を絡め、火が通ったら器に盛り付けて完成です（目安：${dish.prepTime || '12分'}）。`,
+      ];
+    }
+
+    /**
+     * 2. 料理データ（全145品・1人分材料＆作り方手順付き）
+     */
+    const RAW_DISHES = [
+      // ==================== 和食（36品） ====================
+      {
+        id: 'wa-01',
+        name: '鶏もも肉の照り焼き',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '180g', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏もも肉は余分な脂を除き、一口大に切って軽く塩・こしょうを振ります。',
+          'フライパンを中火で熱し、皮目を下にして焼き色がつくまで焼いたら裏返して火を通します。',
+          '余分な油を拭き取り、合わせた醤油・みりん・料理酒・砂糖を加えて照りが出るまで絡めます。',
+        ],
+      },
+      {
+        id: 'wa-02',
+        name: 'さばの味噌煮',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'さば切り身', amount: '1切れ', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '味噌', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'さば切り身は皮に浅く切り目を入れ、熱湯をサッと回しかけて臭みを取ります。',
+          '鍋に水（大さじ3）・料理酒・みりん・砂糖とさばを入れて中火にかけ、落とし蓋をして5分ほど煮ます。',
+          '長ねぎと味噌を溶き入れ、煮汁にツヤが出るまで煮絡めて器に盛ります。',
+        ],
+      },
+      {
+        id: 'wa-03',
+        name: 'ぶり大根（1人分）',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '25分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ぶり切り身', amount: '1切れ', isSeasoning: false },
+          { name: '大根', amount: '120g', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '大根は厚さ1.5cmの半月切りにし、下ゆでして柔らかくします。ぶりは食べやすい大きさに切ります。',
+          '鍋に水（100ml）・料理酒・みりん・砂糖・醤油と大根、ぶりを入れます。',
+          '落とし蓋をして弱めの中火で10〜12分煮含め、味が染みたら完成です。',
+        ],
+      },
+      {
+        id: 'wa-04',
+        name: '肉じゃが（1人分）',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: '牛肉切り落とし', amount: '80g', isSeasoning: false },
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: 'にんじん', amount: '1/3本', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'じゃがいも・にんじんは一口大、玉ねぎはくし切り、牛肉は食べやすく切ります。',
+          '鍋に油を熱して牛肉と野菜を炒め、水（120ml）と砂糖・みりんを加えて落し蓋で8分ほど煮ます。',
+          '醤油を加えてさらに5分ほど煮て、じゃがいもが柔らかくなったら火を止めます。',
+        ],
+      },
+      {
+        id: 'wa-05',
+        name: '親子丼（1人分）',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '150g', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/2個', isSeasoning: false },
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '鶏もも肉は一口大、玉ねぎは薄切りにし、卵は軽く溶いておきます。',
+          '小フライパンにめんつゆと水（大さじ3）を入れて沸かし、玉ねぎと鶏肉を加えて火を通します。',
+          '溶き卵を回し入れて蓋をし、半熟になったら温かいごはんにのせます。',
+        ],
+      },
+      {
+        id: 'wa-06',
+        name: '豚の生姜焼き',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚ロース切り身', amount: '2枚', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: 'キャベツ', amount: '1枚', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '豚ロース肉は筋を切り、玉ねぎは薄切り、キャベツは千切りにします。',
+          'フライパンで豚肉と玉ねぎを焼き、火が通ったら醤油・みりん・料理酒を回し入れます。',
+          'たれを煮絡めながら豚肉に艶を出し、千切りキャベツを添えて盛り付けます。',
+        ],
+      },
+      {
+        id: 'wa-07',
+        name: '鮭とじゃがいものバター醤油',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鮭切り身', amount: '1切れ', isSeasoning: false },
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'じゃがいもは薄切りにして電子レンジで加熱し、鮭は一口大に切ります。',
+          'フライパンにバターを溶かし、鮭とじゃがいもをこんがり焼きます。',
+          '仕上げに醤油を回しかけ、香ばしく炒め合わせて器に盛ります。',
+        ],
+      },
+      {
+        id: 'wa-08',
+        name: '鶏そぼろ丼',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏ひき肉', amount: '100g', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏ひき肉に醤油・みりん・砂糖を混ぜ、フライパンでポロポロになるまで炒め煮にします。',
+          '別のフライパンで溶き卵を炒り卵にし、ごはんの上にそぼろと並べて盛り付けます。',
+        ],
+      },
+      {
+        id: 'wa-09',
+        name: '焼きうどん（和風だし）',
+        category: '和食',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'うどん', amount: '1玉', isSeasoning: false },
+          { name: '豚こま切れ肉', amount: '70g', isSeasoning: false },
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ1.5', isSeasoning: true },
+          { name: 'かつお節', amount: 'ひとつかみ', isSeasoning: false },
+        ],
+        steps: [
+          '豚こま切れ肉とざく切りにしたキャベツをフライパンで炒めます。',
+          'うどんを加えてほぐし、めんつゆを回しかけて全体を炒め合わせます。',
+          '器に盛り、かつお節をトッピングして完成です。',
+        ],
+      },
+      {
+        id: 'wa-10',
+        name: '牛すじと大根の煮込み',
+        category: '和食',
+        genre: '煮込み',
+        isSideOrSnack: false,
+        prepTime: '35分',
+        servings: '1人分',
+        ingredients: [
+          { name: '牛すじ', amount: '120g', isSeasoning: false },
+          { name: '大根', amount: '150g', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/3本', isSeasoning: false },
+          { name: '味噌', amount: '大さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '牛すじは下ゆでして一口大に切り、大根は乱切り、長ねぎは斜め切りにします。',
+          '鍋に水（かぶる程度）と牛すじ・大根を入れて柔らかくなるまで煮ます。',
+          '長ねぎ・みりん・醤油・味噌を加えて弱火で5分ほど煮込みます。',
+        ],
+      },
+      {
+        id: 'wa-11',
+        name: '鮭とわかめの炊き込みご飯風',
+        category: '和食',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '鮭切り身', amount: '1/2切れ', isSeasoning: false },
+          { name: 'カットわかめ', amount: '大さじ1', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鮭切り身を焼いてほぐし、カットわかめは水で戻して水気を絞ります。',
+          '温かいごはんにだしの素と醤油を混ぜ合わせます。',
+          'ほぐした鮭とわかめをさっくり混ぜ合わせて器に盛ります。',
+        ],
+      },
+      {
+        id: 'wa-12',
+        name: '豚しゃぶと小松菜のポン酢和え',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '80g', isSeasoning: false },
+          { name: '小松菜', amount: '1株', isSeasoning: false },
+          { name: 'ポン酢', amount: '大さじ1', isSeasoning: true },
+          { name: '白すりごま', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '小松菜はざく切りにしてゆで、水気を絞ります。豚バラ肉もさっとゆでます。',
+          'ボウルに小松菜・豚肉・ポン酢・白すりごまを入れて和えます。',
+        ],
+      },
+      {
+        id: 'wa-13',
+        name: 'かつおたたき丼',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'かつおたたき', amount: '100g', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
+          { name: 'ポン酢', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'かつおたたきは食べやすい厚さに切り、万能ねぎは小口切りにします。',
+          'ごはんの上にかつおと万能ねぎをのせ、ポン酢を回しかけます。',
+        ],
+      },
+      {
+        id: 'wa-14',
+        name: 'まぐろとアボカドのわさび醤油丼',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'まぐろ刺身', amount: '80g', isSeasoning: false },
+          { name: 'アボカド', amount: '1/2個', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'わさび', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'アボカドは種と皮を取り除いて角切りにし、まぐろ刺身と合わせます。',
+          'わさびを溶いた醤油で軽く和え、ごはんにのせて完成です。',
+        ],
+      },
+      {
+        id: 'wa-15',
+        name: 'しらすおろし丼',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'しらす干し', amount: '30g', isSeasoning: false },
+          { name: '大根', amount: '80g', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '大根をすりおろして軽く水気を切ります。',
+          '温かいごはんに大根おろしとしらす干しをのせ、醤油をかけていただきます。',
+        ],
+      },
+      {
+        id: 'wa-16',
+        name: '鶏むね肉の梅しそ巻き焼き',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏むね肉', amount: '150g', isSeasoning: false },
+          { name: '梅干し', amount: '1個', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '鶏むね肉は観音開きにして薄く広げ、たたいた梅干しをのせて巻きます。',
+          'フライパンで転がしながら焼き、中まで火を通します。',
+          '醤油とみりんを加えて煮絡め、食べやすく切って盛り付けます。',
+        ],
+      },
+      {
+        id: 'wa-17',
+        name: 'あじの竜田揚げ風',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'あじ切り身', amount: '2切れ', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '料理酒', amount: '小さじ2', isSeasoning: true },
+          { name: 'サラダ油', amount: '大さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'あじ切り身は一口大に切り、醤油と料理酒を揉み込んで5分ほど置きます。',
+          '水気を軽く切り、フライパンのサラダ油で両面を香ばしく焼き揚げます。',
+        ],
+      },
+      {
+        id: 'wa-18',
+        name: '高野豆腐と野菜の含め煮',
+        category: '和食',
+        genre: '煮物',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '高野豆腐', amount: '1枚', isSeasoning: false },
+          { name: 'にんじん', amount: '1/4本', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '高野豆腐は戻して絞り、食べやすく切ります。にんじんは薄切りにします。',
+          '鍋に水（120ml）・だしの素・みりん・醤油を入れて沸かし、高野豆腐とにんじんを入れます。',
+          '弱火で煮汁が少なくなるまで煮含めます。',
+        ],
+      },
+      {
+        id: 'wa-19',
+        name: '豚汁（1人分）',
+        category: '和食',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '50g', isSeasoning: false },
+          { name: '大根', amount: '60g', isSeasoning: false },
+          { name: 'にんじん', amount: '1/5本', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '味噌', amount: '大さじ1', isSeasoning: true },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '豚バラ肉と食べやすく切った大根・にんじんを鍋で軽く炒めます。',
+          '水（180ml）とだしの素を加えて具材が柔らかくなるまで煮ます。',
+          '長ねぎを加え、火を弱めて味噌を溶き入れたら完成です。',
+        ],
+      },
+      {
+        id: 'wa-20',
+        name: 'けんちんうどん',
+        category: '和食',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'うどん', amount: '1玉', isSeasoning: false },
+          { name: '木綿豆腐', amount: '1/4丁', isSeasoning: false },
+          { name: '大根', amount: '60g', isSeasoning: false },
+          { name: 'にんじん', amount: '1/5本', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'だしの素', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '大根・にんじんは短冊切り、木綿豆腐は水切りして一口大にします。',
+          '鍋に水（250ml）・だしの素・醤油と野菜・豆腐を入れて煮ます。',
+          'うどんを加えて温め、器に盛り付けます。',
+        ],
+      },
+      {
+        id: 'wa-21',
+        name: '手羽元のさっぱり煮',
+        category: '和食',
+        genre: '煮物',
+        isSideOrSnack: false,
+        prepTime: '25分',
+        servings: '1人分',
+        ingredients: [
+          { name: '手羽元', amount: '3本', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '酢', amount: '大さじ1.5', isSeasoning: true },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '卵はゆで卵にして殻をむきます。手羽元は水気を拭きます。',
+          '鍋に手羽元・ゆで卵・酢・醤油・みりんと水（80ml）を入れます。',
+          '中火で煮汁が少なくなるまで15分ほど煮込みます。',
+        ],
+      },
+      {
+        id: 'wa-22',
+        name: 'たらと白菜の酒蒸し',
+        category: '和食',
+        genre: '蒸し物',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'たら切り身', amount: '1切れ', isSeasoning: false },
+          { name: '白菜', amount: '2枚', isSeasoning: false },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+          { name: 'ポン酢', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '白菜はざく切りにし、フライパンや耐熱皿に敷きます。',
+          '上にたら切り身をのせ、料理酒を回しかけて蓋をし、火が通るまで蒸します。',
+          'ポン酢を添えていただきます。',
+        ],
+      },
+      {
+        id: 'wa-23',
+        name: 'かき玉うどん',
+        category: '和食',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'うどん', amount: '1玉', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '鍋に水（250ml）とめんつゆを合わせて沸かし、うどんを入れて温めます。',
+          '溶き卵を細く回し入れてふんわり固めます。',
+          '器に盛り、万能ねぎを散らします。',
+        ],
+      },
+      {
+        id: 'wa-24',
+        name: '鶏と根菜の筑前煮風',
+        category: '和食',
+        genre: '煮物',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '100g', isSeasoning: false },
+          { name: '里芋', amount: '2個', isSeasoning: false },
+          { name: 'にんじん', amount: '1/4本', isSeasoning: false },
+          { name: '干ししいたけ', amount: '1枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '干ししいたけは戻して切り、鶏もも肉・里芋・にんじんは一口大に切ります。',
+          '鍋で鶏肉と野菜を炒め、戻し汁（100ml）・みりん・醤油を加えます。',
+          '落し蓋をして弱めの中火で10〜12分煮ます。',
+        ],
+      },
+      {
+        id: 'wa-25',
+        name: '餅入りお雑煮風スープ',
+        category: '和食',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'もち', amount: '1個', isSeasoning: false },
+          { name: '小松菜', amount: '1株', isSeasoning: false },
+          { name: 'かまぼこ', amount: '2切れ', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'もちは焼くかゆでて柔らかくし、小松菜はざく切りにします。',
+          '鍋に水（200ml）・だしの素・醤油と小松菜・かまぼこを入れてひと煮立ちさせます。',
+          '器にもちを入れてスープを注ぎます。',
+        ],
+      },
+      {
+        id: 'wa-26',
+        name: 'サーモンとアボカドのづけ丼',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'サーモン刺身', amount: '80g', isSeasoning: false },
+          { name: 'アボカド', amount: '1/2個', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'みりんは軽く煮切って冷まし、醤油と合わせてづけだれを作ります。',
+          '一口大に切ったサーモンとアボカドをたれに5分ほど漬けます。',
+          'ごはんの上に盛り付け、残ったたれを回しかけます。',
+        ],
+      },
+      {
+        id: 'wa-27',
+        name: '明太とろろごはん',
+        category: '和食',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: '明太子', amount: '20g', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '焼きのり', amount: '1/2枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '明太子は薄皮から中身を取り出し、焼きのりはちぎっておきます。',
+          '温かいごはんに明太子と醤油を混ぜ、焼きのりを散らします。',
+        ],
+      },
+      {
+        id: 'wa-28',
+        name: '豚こまとピーマンの甘辛炒め',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚こま切れ肉', amount: '90g', isSeasoning: false },
+          { name: 'ピーマン', amount: '2個', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'ピーマンは細切りにし、豚こま切れ肉と一緒にフライパンで炒めます。',
+          '肉の色が変わったら醤油とみりんを加え、汁気が飛ぶまで炒め合わせます。',
+        ],
+      },
+      {
+        id: 'wa-29',
+        name: '油揚げとねぎの味噌汁',
+        category: '和食',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: '油揚げ', amount: '1/2枚', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '味噌', amount: '大さじ1', isSeasoning: true },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '油揚げは短冊切り、長ねぎは小口切りにします。',
+          '鍋に水（180ml）とだしの素を入れて沸かし、油揚げと長ねぎを煮ます。',
+          '火を弱めて味噌を溶き入れます。',
+        ],
+      },
+      {
+        id: 'wa-30',
+        name: '豆腐とわかめのすまし汁',
+        category: '和食',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: '絹ごし豆腐', amount: '1/4丁', isSeasoning: false },
+          { name: 'カットわかめ', amount: '小さじ2', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '絹ごし豆腐はさいの目に切ります。',
+          '鍋に水（180ml）・だしの素・醤油・塩を入れて沸かし、豆腐とカットわかめを加えます。',
+          '温まったら器に注ぎます。',
+        ],
+      },
+      {
+        id: 'wa-31',
+        name: 'いわしの生姜煮',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'いわし', amount: '2尾', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'いわしは頭と内臓を取り除いて洗い、食べやすく切ります。',
+          '鍋に水（60ml）・料理酒・みりん・醤油を入れて沸かし、いわしを並べます。',
+          '落し蓋をして中火で8〜10分煮絡めます。',
+        ],
+      },
+      {
+        id: 'wa-32',
+        name: '里芋のそぼろあんかけ',
+        category: '和食',
+        genre: '煮物',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '里芋', amount: '3個', isSeasoning: false },
+          { name: '鶏ひき肉', amount: '50g', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          '里芋は皮をむいて一口大に切り、柔らかくなるまでゆでます。',
+          'フライパンで鶏ひき肉を炒め、水（80ml）とめんつゆを加えて煮立てます。',
+          '里芋を加えてとろみがつくまで煮絡めます。',
+        ],
+      },
+      {
+        id: 'wa-33',
+        name: '焼きそば風和風そば',
+        category: '和食',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'そば', amount: '1玉', isSeasoning: false },
+          { name: '豚こま切れ肉', amount: '70g', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/3本', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ1.5', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ごま油を熱したフライパンで豚こま切れ肉と斜め切りにした長ねぎを炒めます。',
+          'そばを加えてほぐし、めんつゆを回しかけて全体を炒め合わせます。',
+        ],
+      },
+      {
+        id: 'wa-34',
+        name: 'たいのあら炊き風切り身煮',
+        category: '和食',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'たい切り身', amount: '1切れ', isSeasoning: false },
+          { name: '大根', amount: '60g', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '大根は薄切りにし、たい切り身は熱湯をさっとくぐらせます。',
+          '鍋に水（80ml）・料理酒・みりん・醤油と大根・たいを入れて中火で煮ます。',
+          '煮汁に照りが出たら火を止めて器に盛ります。',
+        ],
+      },
+      {
+        id: 'wa-35',
+        name: '玄米ごはんの鮭茶漬け風',
+        category: '和食',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: '玄米ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '鮭切り身', amount: '1/2切れ', isSeasoning: false },
+          { name: '焼きのり', amount: '1/2枚', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '焼いてほぐした鮭とちぎった焼きのりを玄米ごはんにのせます。',
+          '湯（150ml）にだしの素と醤油を溶いただし汁を回しかけます。',
+        ],
+      },
+      {
+        id: 'wa-36',
+        name: '卵とじ丼（肉なし）',
+        category: '和食',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '玉ねぎ', amount: '1/2個', isSeasoning: false },
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '薄切りにした玉ねぎを、水（大さじ3）とめんつゆで柔らかくなるまで煮ます。',
+          '溶き卵を回し入れて蓋をし、半熟になったらごはんにのせます。',
+        ],
+      },
+
+      // ==================== 中華（34品） ====================
+      {
+        id: 'ch-01',
+        name: '麻婆豆腐（1人分）',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '木綿豆腐', amount: '1/2丁（150g）', isSeasoning: false },
+          { name: '豚ひき肉', amount: '80g', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '豆板醤', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '木綿豆腐はさいの目に切り、長ねぎはみじん切りにします。',
+          'ごま油で豚ひき肉と豆板醤を炒め、水（100ml）・鶏ガラスープの素・醤油を加えます。',
+          '豆腐と長ねぎを入れて軽く煮込み、味を整えて仕上げます。',
+        ],
+      },
+      {
+        id: 'ch-02',
+        name: 'チンジャオロース（1人分）',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '牛肉切り落とし', amount: '80g', isSeasoning: false },
+          { name: 'ピーマン', amount: '2個', isSeasoning: false },
+          { name: 'パプリカ', amount: '1/4個', isSeasoning: false },
+          { name: 'オイスターソース', amount: '小さじ2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+          { name: '料理酒', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ピーマンとパプリカは細切り、牛肉も食べやすい細切りにします。',
+          'フライパンで牛肉を炒め、色が変わったらピーマンとパプリカを加えて手早く炒めます。',
+          'オイスターソース・醤油・料理酒を絡めて火を止めます。',
+        ],
+      },
+      {
+        id: 'ch-03',
+        name: '卵とトマトの中華炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'トマト', amount: '1個', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: 'サラダ油', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'トマトはくし切りにし、溶き卵は半熟の炒り卵にして一度取り出します。',
+          '同じフライパンでトマトを炒め、鶏ガラスープの素と塩で味を整えます。',
+          '卵を戻し入れてさっと混ぜ合わせます。',
+        ],
+      },
+      {
+        id: 'ch-04',
+        name: '豚バラと白菜の中華うま煮',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '80g', isSeasoning: false },
+          { name: '白菜', amount: '2枚', isSeasoning: false },
+          { name: 'しめじ', amount: '1/3パック', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'オイスターソース', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '豚バラ肉は一口大、白菜はざく切りにし、しめじはほぐします。',
+          'フライパンで豚肉を炒め、白菜としめじを加えてしんなりするまで炒めます。',
+          '水（100ml）・鶏ガラスープの素・オイスターソースを加えて軽く煮絡めます。',
+        ],
+      },
+      {
+        id: 'ch-05',
+        name: 'エビチリ風炒め（1人分）',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'むきえび', amount: '8尾', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: 'ケチャップ', amount: '大さじ1', isSeasoning: true },
+          { name: '豆板醤', amount: '小さじ1/2', isSeasoning: true },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '長ねぎはみじん切りにし、むきえびは背わたを除いて水気を拭きます。',
+          'フライパンでむきえびを炒め、豆板醤・ケチャップ・鶏ガラスープの素と水（大さじ2）を加えます。',
+          '長ねぎを入れてひと煮立ちさせ、とろみがついたら完成です。',
+        ],
+      },
+      {
+        id: 'ch-06',
+        name: 'チャーハン（卵とねぎ）',
+        category: '中華',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+          { name: 'サラダ油', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '長ねぎはみじん切り、卵は溶いておきます。',
+          '熱したフライパンにサラダ油を引き、溶き卵とごはんを入れてほぐしながら炒めます。',
+          '長ねぎ・鶏ガラスープの素を加え、鍋肌から醤油を回しかけて香ばしく炒めます。',
+        ],
+      },
+      {
+        id: 'ch-07',
+        name: '天津飯風とろみ卵丼',
+        category: '中華',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'ちくわ', amount: '1本', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: '酢', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ちくわを細かく刻んだ卵をフライパンで半熟状に焼き、ごはんにのせます。',
+          '小鍋に水（120ml）・鶏ガラスープの素・醤油・酢を入れてひと煮立ちさせます。',
+          '卵の上からあんを回しかけて完成です。',
+        ],
+      },
+      {
+        id: 'ch-08',
+        name: '鶏むね肉の棒棒鶏風',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏むね肉', amount: '120g', isSeasoning: false },
+          { name: 'きゅうり', amount: '1/2本', isSeasoning: false },
+          { name: '白すりごま', amount: '大さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '酢', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏むね肉はゆでて冷まし、細く裂きます。きゅうりは千切りにします。',
+          '白すりごま・醤油・酢・ごま油を混ぜてたれを作ります。',
+          'きゅうりと鶏肉を盛り、たれをかけていただきます。',
+        ],
+      },
+      {
+        id: 'ch-09',
+        name: '回鍋肉（豚バラとキャベツ）',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '90g', isSeasoning: false },
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'ピーマン', amount: '1個', isSeasoning: false },
+          { name: '甜麺醤', amount: '小さじ2', isSeasoning: true },
+          { name: '豆板醤', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '豚バラ肉とざく切りキャベツ・乱切りピーマンを用意します。',
+          '豚バラ肉を炒め、キャベツとピーマンを加えて炒め合わせます。',
+          '甜麺醤と豆板醤を加えて全体に絡めます。',
+        ],
+      },
+      {
+        id: 'ch-10',
+        name: 'ニラ玉炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ニラ', amount: '1/2束', isSeasoning: false },
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ニラは4cm幅に切り、卵は溶いておきます。',
+          'ごま油を熱してニラを炒め、鶏ガラスープの素と醤油で味を整えます。',
+          '溶き卵を流し入れ、大きく混ぜて半熟で火を止めます。',
+        ],
+      },
+      {
+        id: 'ch-11',
+        name: '豚こまとチンゲン菜の炒め物',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚こま切れ肉', amount: '80g', isSeasoning: false },
+          { name: 'チンゲン菜', amount: '1株', isSeasoning: false },
+          { name: 'オイスターソース', amount: '小さじ2', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'チンゲン菜は茎と葉に分けて食べやすく切ります。',
+          'ごま油で豚こま切れ肉とチンゲン菜の茎・葉を順に炒めます。',
+          'オイスターソースを加えて手早く炒め合わせます。',
+        ],
+      },
+      {
+        id: 'ch-12',
+        name: 'エビと卵のふわふわ炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'むきえび', amount: '6尾', isSeasoning: false },
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '溶き卵に鶏ガラスープの素と塩を混ぜておきます。',
+          'フライパンでむきえびを炒め、火が通ったら溶き卵を流し入れます。',
+          'ふんわり固まったら器に盛り付けます。',
+        ],
+      },
+      {
+        id: 'ch-13',
+        name: '春雨と豚ひき肉のピリ辛炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '春雨', amount: '30g', isSeasoning: false },
+          { name: '豚ひき肉', amount: '60g', isSeasoning: false },
+          { name: 'ニラ', amount: '1/3束', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '豆板醤', amount: '小さじ1/2', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '春雨は戻して食べやすく切り、ニラは4cm幅に切ります。',
+          'ごま油で豚ひき肉と豆板醤を炒め、春雨・水（大さじ3）・醤油を加えて煮絡めます。',
+          '最後にニラを加えてさっと炒め合わせます。',
+        ],
+      },
+      {
+        id: 'ch-14',
+        name: '中華あんかけ焼きそば',
+        category: '中華',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '中華麺', amount: '1玉', isSeasoning: false },
+          { name: '豚こま切れ肉', amount: '70g', isSeasoning: false },
+          { name: '白菜', amount: '2枚', isSeasoning: false },
+          { name: 'にんじん', amount: '1/5本', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'オイスターソース', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '中華麺をフライパンで香ばしく焼き付けて器に盛ります。',
+          '同じフライパンで豚肉と食べやすく切った白菜・にんじんを炒めます。',
+          '水（120ml）・鶏ガラスープの素・オイスターソースで煮て麺にかけます。',
+        ],
+      },
+      {
+        id: 'ch-15',
+        name: '油淋鶏風チキンソテー',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '180g', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: '酢', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏もも肉は皮目をパリッと焼き、火が通ったら食べやすい大きさに切ります。',
+          '長ねぎをみじん切りにし、醤油・酢・砂糖と混ぜて香味だれを作ります。',
+          '鶏肉にたれをかけて完成です。',
+        ],
+      },
+      {
+        id: 'ch-16',
+        name: 'もやしと豚バラの中華炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '70g', isSeasoning: false },
+          { name: 'もやし', amount: '1/2袋', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'フライパンで豚バラ肉を炒め、もやしを加えて強火で手早く炒めます。',
+          '鶏ガラスープの素と黒こしょうを振って全体を絡めます。',
+        ],
+      },
+      {
+        id: 'ch-17',
+        name: '酸辣湯麺風スープ麺',
+        category: '中華',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '中華麺', amount: '1玉', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '絹ごし豆腐', amount: '1/4丁', isSeasoning: false },
+          { name: '酢', amount: '大さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'ラー油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '鍋に水（300ml）・鶏ガラスープの素・醤油・酢を入れて沸かし、豆腐とゆでた中華麺を加えます。',
+          '溶き卵を回し入れてふんわり固め、器に盛ります。',
+          '仕上げにラー油を回しかけます。',
+        ],
+      },
+      {
+        id: 'ch-18',
+        name: '肉団子の甘酢あんかけ（1人分）',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚ひき肉', amount: '100g', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: 'ケチャップ', amount: '大さじ1', isSeasoning: true },
+          { name: '酢', amount: '小さじ2', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '豚ひき肉とみじん切り玉ねぎを混ぜて丸め、フライパンで転がしながら焼きます。',
+          'ケチャップ・酢・砂糖・醤油と水（大さじ2）を混ぜて加えます。',
+          '煮絡めてとろみがついたら完成です。',
+        ],
+      },
+      {
+        id: 'ch-19',
+        name: 'ワンタン入り中華スープ',
+        category: '中華',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ワンタンの皮', amount: '5枚', isSeasoning: false },
+          { name: '豚ひき肉', amount: '50g', isSeasoning: false },
+          { name: 'チンゲン菜', amount: '1/2株', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'ワンタンの皮で豚ひき肉を包みます。',
+          '鍋に水（220ml）と鶏ガラスープの素を沸かし、ワンタンとチンゲン菜を入れてゆでます。',
+          'ごま油を垂らして器に注ぎます。',
+        ],
+      },
+      {
+        id: 'ch-20',
+        name: '餃子と野菜の中華蒸し',
+        category: '中華',
+        genre: '蒸し物',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '餃子の皮', amount: '6枚', isSeasoning: false },
+          { name: '豚ひき肉', amount: '70g', isSeasoning: false },
+          { name: 'キャベツ', amount: '1枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '酢', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '刻んだキャベツと豚ひき肉を混ぜ、餃子の皮で包みます。',
+          'フライパンに水（大さじ3）を入れて並べ、蓋をして中火で6〜7分蒸します。',
+          '醤油と酢を合わせたタレを添えます。',
+        ],
+      },
+      {
+        id: 'ch-21',
+        name: '茄子と豚ひき肉のピリ辛炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'なす', amount: '2本', isSeasoning: false },
+          { name: '豚ひき肉', amount: '70g', isSeasoning: false },
+          { name: '豆板醤', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'なすは乱切りにして炒め、一度取り出すか端に寄せて豚ひき肉と豆板醤を炒めます。',
+          '全体を合わせ、醤油と砂糖を加えて味を絡めます。',
+        ],
+      },
+      {
+        id: 'ch-22',
+        name: '中華粥（鶏とねぎ）',
+        category: '中華',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '鶏ささみ', amount: '1本', isSeasoning: false },
+          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏ささみは筋を取って細切りにし、万能ねぎは小口切りにします。',
+          '鍋に水（220ml）・鶏ガラスープの素・ごはんと鶏ささみを入れて弱火で7〜8分煮ます。',
+          'ごま油を回しかけ、万能ねぎをのせます。',
+        ],
+      },
+      {
+        id: 'ch-23',
+        name: 'イカと野菜の中華炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'いか', amount: '80g', isSeasoning: false },
+          { name: 'ブロッコリー', amount: '4房', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'いかは一口大に切り、ブロッコリーは小房に分けて下ゆでします。',
+          'フライパンでいかとブロッコリーを炒め、鶏ガラスープの素と塩で味を整えます。',
+        ],
+      },
+      {
+        id: 'ch-24',
+        name: '豚肉としめじの卵炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚こま切れ肉', amount: '80g', isSeasoning: false },
+          { name: 'しめじ', amount: '1/2パック', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: 'オイスターソース', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '豚こま切れ肉としめじを炒め、オイスターソースで味付けします。',
+          '溶き卵を回し入れてさっと火を通します。',
+        ],
+      },
+      {
+        id: 'ch-25',
+        name: '青椒肉絲丼（チンジャオ丼）',
+        category: '中華',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '豚こま切れ肉', amount: '80g', isSeasoning: false },
+          { name: 'ピーマン', amount: '2個', isSeasoning: false },
+          { name: 'オイスターソース', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '細切りにしたピーマンと豚こま切れ肉を炒め、オイスターソースで絡めます。',
+          '温かいごはんにのせて完成です。',
+        ],
+      },
+      {
+        id: 'ch-26',
+        name: '担々麺風まぜそば',
+        category: '中華',
+        genre: '麺類',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '中華麺', amount: '1玉', isSeasoning: false },
+          { name: '豚ひき肉', amount: '60g', isSeasoning: false },
+          { name: 'チンゲン菜', amount: '1/2株', isSeasoning: false },
+          { name: '白すりごま', amount: '大さじ1', isSeasoning: true },
+          { name: '豆板醤', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '中華麺とチンゲン菜をゆでて湯切りし、器に入れます。',
+          '豚ひき肉を豆板醤・醤油で炒め、白すりごまと合わせて麺にのせよく混ぜます。',
+        ],
+      },
+      {
+        id: 'ch-27',
+        name: 'トマトと卵の中華スープ',
+        category: '中華',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'トマト', amount: '1/2個', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '鍋に水（200ml）と鶏ガラスープの素、くし切りトマトを入れて煮ます。',
+          '溶き卵を流し入れ、仕上げにごま油を垂らします。',
+        ],
+      },
+      {
+        id: 'ch-28',
+        name: '手羽先の黒こしょう中華焼き',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '18分',
+        servings: '1人分',
+        ingredients: [
+          { name: '手羽先', amount: '3本', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: '料理酒', amount: '小さじ2', isSeasoning: true },
+          { name: '黒こしょう', amount: 'たっぷり', isSeasoning: true },
+        ],
+        steps: [
+          '手羽先に醤油と料理酒を揉み込み、フライパンで皮目からじっくり焼きます。',
+          '全体に焼き色がついて中まで火が通ったら、黒こしょうをたっぷり振ります。',
+        ],
+      },
+      {
+        id: 'ch-29',
+        name: '豚バラとキャベツの坦々炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚バラ肉', amount: '80g', isSeasoning: false },
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: '豆板醤', amount: '小さじ1', isSeasoning: true },
+          { name: '白すりごま', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '豚バラ肉とざく切りキャベツを炒め、豆板醤を加えます。',
+          '白すりごまを混ぜ合わせてコクを出します。',
+        ],
+      },
+      {
+        id: 'ch-30',
+        name: 'むきえびとブロッコリーの塩炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'むきえび', amount: '7尾', isSeasoning: false },
+          { name: 'ブロッコリー', amount: '4房', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'むきえびと下ゆでブロッコリーをフライパンで炒めます。',
+          '鶏ガラスープの素と塩でさっぱりと味を整えます。',
+        ],
+      },
+      {
+        id: 'ch-31',
+        name: '桜えびとキャベツのチャーハン',
+        category: '中華',
+        genre: 'ごはんもの',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '桜えび', amount: '大さじ1', isSeasoning: false },
+          { name: 'キャベツ', amount: '1枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ごま油で桜えびと刻みキャベツを炒め、香りを出します。',
+          'ごはんを加えてほぐしながら炒め、醤油を回しかけます。',
+        ],
+      },
+      {
+        id: 'ch-32',
+        name: '鶏むね肉と大豆の中華炒め',
+        category: '中華',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏むね肉', amount: '100g', isSeasoning: false },
+          { name: '大豆水煮', amount: '40g', isSeasoning: false },
+          { name: 'パプリカ', amount: '1/4個', isSeasoning: false },
+          { name: 'オイスターソース', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '一口大に切った鶏むね肉とパプリカ、大豆水煮をフライパンで炒めます。',
+          'オイスターソースを絡めて仕上げます。',
+        ],
+      },
+      {
+        id: 'ch-33',
+        name: '豚ひき肉と春雨の中華スープ',
+        category: '中華',
+        genre: '汁物',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚ひき肉', amount: '50g', isSeasoning: false },
+          { name: '春雨', amount: '20g', isSeasoning: false },
+          { name: '長ねぎ', amount: '1/4本', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鍋に水（220ml）と鶏ガラスープの素を沸かし、豚ひき肉を入れて火を通します。',
+          '春雨と小口切り長ねぎを加えて3分ほど煮ます。',
+        ],
+      },
+      {
+        id: 'ch-34',
+        name: '豆腐とひき肉のあんかけ丼',
+        category: '中華',
+        genre: '丼もの',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ごはん', amount: '1膳（150g）', isSeasoning: false },
+          { name: '絹ごし豆腐', amount: '1/2丁', isSeasoning: false },
+          { name: '鶏ひき肉', amount: '60g', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'フライパンで鶏ひき肉を炒め、水（100ml）・鶏ガラスープの素・醤油を加えます。',
+          'さいの目に切った絹ごし豆腐を入れて温め、ごはんにかけます。',
+        ],
+      },
+
+      // ==================== フレンチ（32品） ====================
+      {
+        id: 'fr-01',
+        name: 'チキンのハーブソテー（ローズマリー風）',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '180g', isSeasoning: false },
+          { name: 'ローズマリー', amount: '1枝', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '鶏もも肉に塩・黒こしょうを振り、オリーブオイルとローズマリーを熱したフライパンに入れます。',
+          '皮目を下にして香ばしく焼き、裏返して中まで火を通します。',
+          '香り豊かなオイルをスプーンでかけながら仕上げます。',
+        ],
+      },
+      {
+        id: 'fr-02',
+        name: 'サーモンのクリームソースソテー',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'サーモン刺身', amount: '100g', isSeasoning: false },
+          { name: '生クリーム', amount: '40ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'レモン汁', amount: '小さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'サーモンに塩を振り、バターを溶かしたフライパンで両面をサッと焼きます。',
+          '生クリームを加えて軽く煮詰め、レモン汁で味を整えます。',
+        ],
+      },
+      {
+        id: 'fr-03',
+        name: 'ラタトゥイユ（1人分）',
+        category: 'フレンチ',
+        genre: '主菜・副菜',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ズッキーニ', amount: '1/2本', isSeasoning: false },
+          { name: 'なす', amount: '1本', isSeasoning: false },
+          { name: 'トマト', amount: '1個', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+          { name: 'タイム', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'ズッキーニ・なす・トマト・玉ねぎを一口大に切ります。',
+          'オリーブオイルで野菜を炒め、コンソメとタイムを加えます。',
+          '蓋をして弱火で10分ほど煮込み、野菜の水分と旨味をまとめます。',
+        ],
+      },
+      {
+        id: 'fr-04',
+        name: 'オニオングラタンスープ風',
+        category: 'フレンチ',
+        genre: 'スープ',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: '玉ねぎ', amount: '1個', isSeasoning: false },
+          { name: 'フランスパン', amount: '1枚', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '30g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '薄切り玉ねぎをバターで飴色になるまで炒め、水（180ml）とコンソメを加えて煮ます。',
+          '耐熱カップに注ぎ、フランスパンととろけるチーズをのせます。',
+          'チーズが溶けて焼き色がつくまで焼きます。',
+        ],
+      },
+      {
+        id: 'fr-05',
+        name: 'ポトフ（ウインナーと根菜）',
+        category: 'フレンチ',
+        genre: 'スープ・主菜',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ウインナー', amount: '3本', isSeasoning: false },
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: 'にんじん', amount: '1/3本', isSeasoning: false },
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'コンソメ', amount: '小さじ1.5', isSeasoning: true },
+          { name: 'ローリエ', amount: '1枚', isSeasoning: true },
+        ],
+        steps: [
+          'じゃがいも・にんじん・キャベツは大きめに切ります。',
+          '鍋に水（250ml）・コンソメ・ローリエと野菜・ウインナーを入れます。',
+          '具材が柔らかくなるまで12〜15分煮込みます。',
+        ],
+      },
+      {
+        id: 'fr-06',
+        name: 'キッシュ風卵とベーコンの焼き皿',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '20分',
+        servings: '1人分',
+        ingredients: [
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'ベーコン', amount: '2枚', isSeasoning: false },
+          { name: '牛乳', amount: '50ml', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '25g', isSeasoning: false },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '卵・牛乳・塩・黒こしょうを混ぜ、刻んだベーコンとチーズを耐熱皿に入れます。',
+          '卵液を流し込み、オーブンやトースターで10〜12分焼き上げます。',
+        ],
+      },
+      {
+        id: 'fr-07',
+        name: '鶏むね肉のフリカッセ（クリーム煮）',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '18分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏むね肉', amount: '140g', isSeasoning: false },
+          { name: 'しめじ', amount: '1/3パック', isSeasoning: false },
+          { name: '生クリーム', amount: '40ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '一口大の鶏むね肉としめじをバターで炒めます。',
+          '水（80ml）とコンソメを加えて煮、仕上げに生クリームを混ぜます。',
+        ],
+      },
+      {
+        id: 'fr-08',
+        name: '白身魚のムニエル（バターレモン）',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'たら切り身', amount: '1切れ', isSeasoning: false },
+          { name: 'バター', amount: '15g', isSeasoning: true },
+          { name: 'レモン汁', amount: '小さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'たら切り身に塩・黒こしょうを振り、水気を拭きます。',
+          'バターを溶かしたフライパンで両面を焼き、レモン汁を回しかけます。',
+        ],
+      },
+      {
+        id: 'fr-09',
+        name: 'ビシソワーズ風冷製ポテトスープ',
+        category: 'フレンチ',
+        genre: 'スープ',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: '牛乳', amount: '120ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '薄切りにしたじゃがいもと玉ねぎをバターで炒め、水（100ml）とコンソメで柔らかく煮ます。',
+          '粗熱を取ってつぶし、牛乳を加えて混ぜ合わせます。',
+        ],
+      },
+      {
+        id: 'fr-10',
+        name: 'クロックムッシュ（1人分）',
+        category: 'フレンチ',
+        genre: 'パン料理',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '食パン', amount: '2枚', isSeasoning: false },
+          { name: 'ハム', amount: '2枚', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '30g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'マスタード', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '食パンにマスタードを塗り、ハムとチーズをはさみます。',
+          '外側にもバターを塗り、フライパンやトースターでこんがり焼きます。',
+        ],
+      },
+      {
+        id: 'fr-11',
+        name: '帆立とズッキーニのソテー',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ほたて貝柱', amount: '4個', isSeasoning: false },
+          { name: 'ズッキーニ', amount: '1/2本', isSeasoning: false },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: 'パセリ', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'ズッキーニは輪切りにし、ほたて貝柱とオリーブオイルで焼き目をつけます。',
+          '塩とパセリを振って仕上げます。',
+        ],
+      },
+      {
+        id: 'fr-12',
+        name: '合鴨ロースのレモンソース添え',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '合鴨ロース', amount: '100g', isSeasoning: false },
+          { name: 'レモン汁', amount: '小さじ2', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '合鴨ロースをスライスしてフライパンで温め、黒こしょうを振ります。',
+          'レモン汁と砂糖を合わせたソースを添えます。',
+        ],
+      },
+      {
+        id: 'fr-13',
+        name: 'シュリンプとトマトのソテー',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'むきえび', amount: '8尾', isSeasoning: false },
+          { name: 'ミニトマト', amount: '5個', isSeasoning: false },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: 'パセリ', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'オリーブオイルでむきえびと半分に切ったミニトマトを炒めます。',
+          '塩とパセリを振って味を整えます。',
+        ],
+      },
+      {
+        id: 'fr-14',
+        name: '牛肉のステーキ風バターソース添え',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '牛もも肉', amount: '130g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '牛もも肉に塩・黒こしょうを振り、フライパンで好みの焼き加減に焼きます。',
+          '火を止めてバターを溶かし、肉に絡めて盛り付けます。',
+        ],
+      },
+      {
+        id: 'fr-15',
+        name: 'ニース風サラダボウル（1人分）',
+        category: 'フレンチ',
+        genre: 'サラダ・主食系',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: 'レタス', amount: '2枚', isSeasoning: false },
+          { name: 'ミニトマト', amount: '4個', isSeasoning: false },
+          { name: '白ワインビネガー', amount: '小さじ2', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ゆで卵を作り、レタスとミニトマトを器に並べます。',
+          '油を切ったツナとゆで卵をのせ、白ワインビネガーとオリーブオイルをかけます。',
+        ],
+      },
+      {
+        id: 'fr-16',
+        name: 'ペンネのクリームグラタン風',
+        category: 'フレンチ',
+        genre: 'パスタ・グラタン',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ペンネ', amount: '70g', isSeasoning: false },
+          { name: 'ベーコン', amount: '2枚', isSeasoning: false },
+          { name: '牛乳', amount: '80ml', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '25g', isSeasoning: false },
+          { name: 'コンソメ', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'ペンネをゆで、ベーコンと一緒に牛乳とコンソメで軽く煮絡めます。',
+          '耐熱皿に移してチーズをのせ、焼き色がつくまで焼きます。',
+        ],
+      },
+      {
+        id: 'fr-17',
+        name: 'カリフラワーのポタージュ',
+        category: 'フレンチ',
+        genre: 'スープ',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'カリフラワー', amount: '5房', isSeasoning: false },
+          { name: '牛乳', amount: '100ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'カリフラワーをバターで炒め、水（100ml）とコンソメで柔らかくなるまで煮ます。',
+          'つぶして牛乳を加え、温まったら器に注ぎます。',
+        ],
+      },
+      {
+        id: 'fr-18',
+        name: '豚ヒレ肉のソテー・粒マスタードソース',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '14分',
+        servings: '1人分',
+        ingredients: [
+          { name: '豚ヒレ肉', amount: '120g', isSeasoning: false },
+          { name: 'マスタード', amount: '小さじ2', isSeasoning: true },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '豚ヒレ肉に塩を振り、バターを熱したフライパンで両面を焼きます。',
+          'マスタードを絡めて食べやすく切ります。',
+        ],
+      },
+      {
+        id: 'fr-19',
+        name: 'アスパラとベーコンのバターソテー',
+        category: 'フレンチ',
+        genre: '主菜・副菜',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'アスパラガス', amount: '3本', isSeasoning: false },
+          { name: 'ベーコン', amount: '2枚', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'アスパラガスは斜め切り、ベーコンは一口大に切ります。',
+          'バターで炒め合わせ、黒こしょうを振ります。',
+        ],
+      },
+      {
+        id: 'fr-20',
+        name: 'フレンチトースト（食事系）',
+        category: 'フレンチ',
+        genre: 'パン料理',
+        isSideOrSnack: false,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: '食パン', amount: '1枚', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: '牛乳', amount: '60ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '卵・牛乳・塩を混ぜた液に食パンを浸します。',
+          'バターを溶かしたフライパンで両面をこんがり焼きます。',
+        ],
+      },
+      {
+        id: 'fr-21',
+        name: '鶏ささみの香草チーズ焼き',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '14分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏ささみ', amount: '2本', isSeasoning: false },
+          { name: '粉チーズ', amount: '大さじ1', isSeasoning: false },
+          { name: 'パセリ', amount: '少々', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '鶏ささみに粉チーズとパセリをまぶします。',
+          'オリーブオイルを引いたフライパンで中まで火が通るまで焼きます。',
+        ],
+      },
+      {
+        id: 'fr-22',
+        name: 'トマトとモッツァレラのカプレーゼ風',
+        category: 'フレンチ',
+        genre: '前菜・主菜',
+        isSideOrSnack: false,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'トマト', amount: '1個', isSeasoning: false },
+          { name: 'モッツァレラチーズ', amount: '50g', isSeasoning: false },
+          { name: 'オリーブオイル', amount: '大さじ1', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'トマトとモッツァレラチーズをスライスして交互に並べます。',
+          'オリーブオイルと塩をかけて仕上げます。',
+        ],
+      },
+      {
+        id: 'fr-23',
+        name: 'ラムチョップのハーブ焼き',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ラムチョップ', amount: '2本', isSeasoning: false },
+          { name: 'ローズマリー', amount: '1枝', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'ラムチョップに塩・黒こしょうを振り、オリーブオイルとローズマリーで焼きます。',
+          '表面と中火で火を通し、肉汁を落ち着かせて盛り付けます。',
+        ],
+      },
+      {
+        id: 'fr-24',
+        name: 'キャベツとベーコンのミルクスープ',
+        category: 'フレンチ',
+        genre: 'スープ',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'ベーコン', amount: '2枚', isSeasoning: false },
+          { name: '牛乳', amount: '120ml', isSeasoning: false },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'キャベツとベーコンを切り、水（80ml）とコンソメで柔らかく煮ます。',
+          '牛乳を加えて沸騰直前まで温めます。',
+        ],
+      },
+      {
+        id: 'fr-25',
+        name: 'オムレツ（チーズとハーブ）',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: '卵', amount: '2個', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '20g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '溶き卵に塩を混ぜ、バターを溶かしたフライパンに流し入れます。',
+          '半熟のうちにチーズをのせて形を整え、器に滑らせます。',
+        ],
+      },
+      {
+        id: 'fr-26',
+        name: 'ひよこ豆とトマトのスープ',
+        category: 'フレンチ',
+        genre: 'スープ',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ひよこ豆水煮', amount: '50g', isSeasoning: false },
+          { name: 'ホールトマト缶', amount: '80g', isSeasoning: false },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '鍋にオリーブオイルを熱し、ホールトマト缶とひよこ豆水煮を入れます。',
+          '水（120ml）とコンソメを加えて5〜7分煮込みます。',
+        ],
+      },
+      {
+        id: 'fr-27',
+        name: '鮭とブロッコリーのクリームパスタ',
+        category: 'フレンチ',
+        genre: 'パスタ',
+        isSideOrSnack: false,
+        prepTime: '15分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'スパゲッティ', amount: '80g', isSeasoning: false },
+          { name: '鮭切り身', amount: '1/2切れ', isSeasoning: false },
+          { name: 'ブロッコリー', amount: '3房', isSeasoning: false },
+          { name: '生クリーム', amount: '30ml', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+        ],
+        steps: [
+          'スパゲッティをゆで、鮭は焼いてほぐし、ブロッコリーは小房に切ります。',
+          'バターで具材を炒め、ゆでたスパゲッティと生クリームを絡めます。',
+        ],
+      },
+      {
+        id: 'fr-28',
+        name: 'セロリとツナのフレンチサラダ',
+        category: 'フレンチ',
+        genre: 'サラダ',
+        isSideOrSnack: false,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'セロリ', amount: '1/2本', isSeasoning: false },
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: '白ワインビネガー', amount: '小さじ2', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'セロリは薄切りにし、油を切ったツナと合わせます。',
+          '白ワインビネガーとオリーブオイルで和えます。',
+        ],
+      },
+      {
+        id: 'fr-29',
+        name: '鶏もも肉のマスタード煮込み',
+        category: 'フレンチ',
+        genre: '主菜',
+        isSideOrSnack: false,
+        prepTime: '18分',
+        servings: '1人分',
+        ingredients: [
+          { name: '鶏もも肉', amount: '150g', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: 'マスタード', amount: '小さじ2', isSeasoning: true },
+          { name: 'コンソメ', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '鶏もも肉と薄切り玉ねぎを炒め、水（100ml）とコンソメで煮ます。',
+          '仕上げにマスタードを加えて全体を絡めます。',
+        ],
+      },
+      {
+        id: 'fr-30',
+        name: 'じゃがいもとチーズのガレット風',
+        category: 'フレンチ',
+        genre: '主菜・副菜',
+        isSideOrSnack: false,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '25g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '細切りまたは薄切りのじゃがいもに塩とチーズを混ぜます。',
+          'バターを熱したフライパンに丸く広げ、両面を香ばしく焼きます。',
+        ],
+      },
+      {
+        id: 'fr-31',
+        name: 'たことミニトマトのレモンマリネ',
+        category: 'フレンチ',
+        genre: '前菜・副菜',
+        isSideOrSnack: false,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'たこゆで足', amount: '60g', isSeasoning: false },
+          { name: 'ミニトマト', amount: '4個', isSeasoning: false },
+          { name: 'レモン汁', amount: '小さじ2', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'たこゆで足は薄切り、ミニトマトは半分に切ります。',
+          'レモン汁とオリーブオイルで和えて味をなじませます。',
+        ],
+      },
+      {
+        id: 'fr-32',
+        name: 'きのこと卵のバターソテー',
+        category: 'フレンチ',
+        genre: '主菜・副菜',
+        isSideOrSnack: false,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'エリンギ', amount: '1本', isSeasoning: false },
+          { name: '卵', amount: '1個', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'エリンギを切り、バターを溶かしたフライパンで炒めます。',
+          '溶き卵を加えて半熟にし、黒こしょうを振ります。',
+        ],
+      },
+
+      // ==================== おつまみ・副菜（43品・少ない食材で手軽） ====================
+      {
+        id: 'sn-01',
+        name: '冷奴（ねぎ＆醤油・1人分）',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: '絹ごし豆腐', amount: '1/2丁（150g）', isSeasoning: false },
+          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          '絹ごし豆腐を器に盛り、小口切りの万能ねぎをのせます。',
+          '醤油をかけていただきます。',
+        ],
+      },
+      {
+        id: 'sn-02',
+        name: '枝豆のごま風味おつまみ',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: '枝豆', amount: '80g', isSeasoning: false },
+          { name: '塩', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '枝豆をゆでるか温め、ごま油と塩を絡めます。',
+        ],
+      },
+      {
+        id: 'sn-03',
+        name: 'きゅうりとわかめの酢の物',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'きゅうり', amount: '1/2本', isSeasoning: false },
+          { name: 'カットわかめ', amount: '小さじ2', isSeasoning: false },
+          { name: '酢', amount: '大さじ1', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'きゅうりは薄切りにし、カットわかめは水で戻して絞ります。',
+          '酢・砂糖・醤油を合わせた甘酢で和えます。',
+        ],
+      },
+      {
+        id: 'sn-04',
+        name: 'ほうれん草のおひたし',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ほうれん草', amount: '1株', isSeasoning: false },
+          { name: 'かつお節', amount: 'ひとつかみ', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          'ほうれん草をゆでて冷水にとり、水気を絞って3〜4cm幅に切ります。',
+          '醤油をかけ、かつお節をのせます。',
+        ],
+      },
+      {
+        id: 'sn-05',
+        name: 'もやしナムル（1人分）',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'もやし', amount: '1/2袋', isSeasoning: false },
+          { name: 'ごま油', amount: '小さじ2', isSeasoning: true },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '白すりごま', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'もやしを加熱して水気を切ります。',
+          'ごま油・鶏ガラスープの素・白すりごまで和えます。',
+        ],
+      },
+      {
+        id: 'sn-06',
+        name: '韓国のり×冷奴おつまみ',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: '絹ごし豆腐', amount: '1/2丁', isSeasoning: false },
+          { name: '韓国のり', amount: '2枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '絹ごし豆腐にちぎった韓国のりをのせ、醤油を垂らします。',
+        ],
+      },
+      {
+        id: 'sn-07',
+        name: 'ツナとトマトの即席和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: 'トマト', amount: '1/2個', isSeasoning: false },
+          { name: 'ポン酢', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '角切りにしたトマトと油を切ったツナをボウルに入れます。',
+          'ポン酢でサッと和えます。',
+        ],
+      },
+      {
+        id: 'sn-08',
+        name: '厚揚げのねぎ醤油焼き',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: '厚揚げ', amount: '1枚', isSeasoning: false },
+          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          '厚揚げを食べやすい大きさに切ってフライパンやトースターで焼きます。',
+          '万能ねぎをのせ、醤油をかけます。',
+        ],
+      },
+      {
+        id: 'sn-09',
+        name: '納豆キムチ和え',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: '納豆', amount: '1パック', isSeasoning: false },
+          { name: 'キムチ', amount: '30g', isSeasoning: false },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '納豆と刻んだキムチをごま油で混ぜ合わせます。',
+        ],
+      },
+      {
+        id: 'sn-10',
+        name: 'ちくわとピーマンのきんぴら風',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ちくわ', amount: '1本', isSeasoning: false },
+          { name: 'ピーマン', amount: '1個', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ1', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '細切りにしたちくわとピーマンをごま油で炒めます。',
+          '醤油とみりんを絡めて水分を飛ばします。',
+        ],
+      },
+      {
+        id: 'sn-11',
+        name: 'ウインナーのケチャップ炒め',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ウインナー', amount: '3本', isSeasoning: false },
+          { name: 'ケチャップ', amount: '大さじ1', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'ウインナーを斜め切りにしてフライパンで炒めます。',
+          'ケチャップと黒こしょうを絡めます。',
+        ],
+      },
+      {
+        id: 'sn-12',
+        name: 'クリームチーズと韓国のりおつまみ',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'クリームチーズ', amount: '25g', isSeasoning: false },
+          { name: '韓国のり', amount: '2枚', isSeasoning: false },
+          { name: '醤油', amount: '数滴', isSeasoning: true },
+        ],
+        steps: [
+          '一口大のクリームチーズに醤油を数滴垂らし、韓国のりで巻いていただきます。',
+        ],
+      },
+      {
+        id: 'sn-13',
+        name: 'カマンベールチーズの黒こしょう焼き',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'カマンベールチーズ', amount: '1/3個', isSeasoning: false },
+          { name: '黒こしょう', amount: 'たっぷり', isSeasoning: true },
+        ],
+        steps: [
+          'カマンベールチーズをフライパンやトースターで軽く温め、黒こしょうを振ります。',
+        ],
+      },
+      {
+        id: 'sn-14',
+        name: '切り干し大根のさっと煮（1人分）',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '切り干し大根', amount: '15g', isSeasoning: false },
+          { name: '油揚げ', amount: '1/4枚', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ1.5', isSeasoning: true },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '切り干し大根は戻して絞り、油揚げと一緒に細切りにします。',
+          '水（80ml）・だしの素・醤油・みりんで煮汁が少なくなるまで煮ます。',
+        ],
+      },
+      {
+        id: 'sn-15',
+        name: 'ひじきの煮物（1人分）',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '12分',
+        servings: '1人分',
+        ingredients: [
+          { name: '乾燥ひじき', amount: '大さじ1', isSeasoning: false },
+          { name: 'にんじん', amount: '1/5本', isSeasoning: false },
+          { name: '醤油', amount: '小さじ2', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '乾燥ひじきを戻し、細切りにんじんと一緒に油でさっと炒めます。',
+          '水（80ml）・砂糖・みりん・醤油を加えて煮含めます。',
+        ],
+      },
+      {
+        id: 'sn-16',
+        name: 'たこときゅうりのわさび和え',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'たこゆで足', amount: '50g', isSeasoning: false },
+          { name: 'きゅうり', amount: '1/2本', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+          { name: 'わさび', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '薄切りにしたきゅうりとたこゆで足をボウルに入れます。',
+          'わさびを溶いた醤油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-17',
+        name: 'しめじとベーコンのバター醤油炒め',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'しめじ', amount: '1/2パック', isSeasoning: false },
+          { name: 'ベーコン', amount: '1枚', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'しめじとベーコンをバターで炒め、仕上げに醤油を回しかけます。',
+        ],
+      },
+      {
+        id: 'sn-18',
+        name: '大根とツナのサラダ',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: '大根', amount: '80g', isSeasoning: false },
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: 'マヨネーズ', amount: '大さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '千切りにした大根と水気を切ったツナを混ぜます。',
+          'マヨネーズと醤油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-19',
+        name: 'うずらの卵の醤油漬け風',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'うずらの卵', amount: '5個', isSeasoning: false },
+          { name: '醤油', amount: '大さじ1', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'ゆでたうずらの卵の殻をむきます。',
+          '醤油とみりんを合わせた液に漬けて味をなじませます。',
+        ],
+      },
+      {
+        id: 'sn-20',
+        name: 'キャベツのとろろ昆布和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'とろろ昆布', amount: 'ひとつかみ', isSeasoning: false },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'ざく切りキャベツを軽く加熱し、とろろ昆布・ごま油・醤油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-21',
+        name: 'アボカドのわさびマヨ和え',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '4分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'アボカド', amount: '1/2個', isSeasoning: false },
+          { name: 'マヨネーズ', amount: '大さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+          { name: 'わさび', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '角切りにしたアボカドを、マヨネーズ・醤油・わさびで和えます。',
+        ],
+      },
+      {
+        id: 'sn-22',
+        name: 'コーンとベーコンのバター炒め',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'コーン缶', amount: '50g', isSeasoning: false },
+          { name: 'ベーコン', amount: '1枚', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'バターでベーコンと水気を切ったコーンを炒め、黒こしょうを振ります。',
+        ],
+      },
+      {
+        id: 'sn-23',
+        name: 'じゃがいものチーズ焼き（おつまみ）',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'じゃがいも', amount: '1個', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '20g', isSeasoning: false },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '薄切りじゃがいもに塩・黒こしょうを振り、チーズをのせて焼きます。',
+        ],
+      },
+      {
+        id: 'sn-24',
+        name: 'がんもどきの煮浸し',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'がんもどき', amount: '1個', isSeasoning: false },
+          { name: 'めんつゆ', amount: '大さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          'がんもどきを半分に切り、水（80ml）とめんつゆで5分ほど煮含めます。',
+        ],
+      },
+      {
+        id: 'sn-25',
+        name: '魚肉ソーセージのカレーマヨ炒め',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: '魚肉ソーセージ', amount: '1本', isSeasoning: false },
+          { name: 'マヨネーズ', amount: '小さじ2', isSeasoning: true },
+          { name: 'カレー粉', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '輪切りにした魚肉ソーセージをマヨネーズで炒め、カレー粉を絡めます。',
+        ],
+      },
+      {
+        id: 'sn-26',
+        name: 'ブロッコリーのポン酢ごま和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ブロッコリー', amount: '4房', isSeasoning: false },
+          { name: 'ポン酢', amount: '小さじ2', isSeasoning: true },
+          { name: '白すりごま', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ゆでたブロッコリーをポン酢と白すりごまで和えます。',
+        ],
+      },
+      {
+        id: 'sn-27',
+        name: 'ミニトマトのオリーブオイル和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ミニトマト', amount: '6個', isSeasoning: false },
+          { name: 'オリーブオイル', amount: '小さじ2', isSeasoning: true },
+          { name: '塩', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          '半分に切ったミニトマトにオリーブオイルと塩を混ぜ合わせます。',
+        ],
+      },
+      {
+        id: 'sn-28',
+        name: 'かまぼこときゅうりのおつまみ和え',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '4分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'かまぼこ', amount: '3切れ', isSeasoning: false },
+          { name: 'きゅうり', amount: '1/3本', isSeasoning: false },
+          { name: 'マヨネーズ', amount: '小さじ2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          '細切りにしたかまぼこときゅうりをマヨネーズと醤油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-29',
+        name: 'さば水煮缶と玉ねぎのさっぱり和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'さば水煮缶', amount: '1/2缶', isSeasoning: false },
+          { name: '玉ねぎ', amount: '1/4個', isSeasoning: false },
+          { name: 'ポン酢', amount: '大さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '薄切り玉ねぎとさば水煮を合わせ、ポン酢をかけて和えます。',
+        ],
+      },
+      {
+        id: 'sn-30',
+        name: 'えのきのバターポン酢炒め',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'えのき', amount: '1/2袋', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'ポン酢', amount: '小さじ2', isSeasoning: true },
+        ],
+        steps: [
+          'ほぐしたえのきをバターで炒め、ポン酢を回しかけて絡めます。',
+        ],
+      },
+      {
+        id: 'sn-31',
+        name: '白菜とツナのレンジ蒸し（1人分）',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '6分',
+        servings: '1人分',
+        ingredients: [
+          { name: '白菜', amount: '2枚', isSeasoning: false },
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: '鶏ガラスープの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          'ざく切り白菜とツナを耐熱容器に入れ、鶏ガラスープの素とごま油をかけて加熱します。',
+        ],
+      },
+      {
+        id: 'sn-32',
+        name: '梅きゅうり（1人分）',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'きゅうり', amount: '1本', isSeasoning: false },
+          { name: '梅干し', amount: '1個', isSeasoning: false },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'たたいたきゅうりに、種を取ってたたいた梅干しとごま油を絡めます。',
+        ],
+      },
+      {
+        id: 'sn-33',
+        name: 'ハムとチーズのくるくるおつまみ',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'ハム', amount: '2枚', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '1枚', isSeasoning: false },
+          { name: '黒こしょう', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'ハムにとろけるチーズをのせてくるっと巻き、黒こしょうを振ります。',
+        ],
+      },
+      {
+        id: 'sn-34',
+        name: 'フライドオニオン×冷奴',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: '絹ごし豆腐', amount: '1/2丁', isSeasoning: false },
+          { name: 'フライドオニオン', amount: '大さじ1', isSeasoning: false },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          '絹ごし豆腐にフライドオニオンを散らし、醤油をかけていただきます。',
+        ],
+      },
+      {
+        id: 'sn-35',
+        name: '大豆とツナのカレー炒め',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '7分',
+        servings: '1人分',
+        ingredients: [
+          { name: '大豆水煮', amount: '50g', isSeasoning: false },
+          { name: 'ツナ缶', amount: '1/2缶', isSeasoning: false },
+          { name: 'カレー粉', amount: '小さじ1', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '大豆水煮とツナをフライパンで炒め、カレー粉と醤油で味を絡めます。',
+        ],
+      },
+      {
+        id: 'sn-36',
+        name: 'ヨーグルトとトマトのディップ風',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '4分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'プレーンヨーグルト', amount: '大さじ2', isSeasoning: false },
+          { name: 'ミニトマト', amount: '4個', isSeasoning: false },
+          { name: '塩', amount: '少々', isSeasoning: true },
+          { name: 'オリーブオイル', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '刻んだミニトマトとプレーンヨーグルトを混ぜ、塩とオリーブオイルを垂らします。',
+        ],
+      },
+      {
+        id: 'sn-37',
+        name: '大根の柚子胡椒和え',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: '大根', amount: '80g', isSeasoning: false },
+          { name: '柚子胡椒', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1', isSeasoning: true },
+        ],
+        steps: [
+          '薄切りまたは短冊切りの大根を、柚子胡椒と醤油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-38',
+        name: 'マカロニサラダ（1人分・シンプル）',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'マカロニ', amount: '40g', isSeasoning: false },
+          { name: 'ハム', amount: '1枚', isSeasoning: false },
+          { name: 'きゅうり', amount: '1/3本', isSeasoning: false },
+          { name: 'マヨネーズ', amount: '大さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          'マカロニをゆでて冷まし、切ったハムときゅうりと混ぜます。',
+          'マヨネーズで和えて味を整えます。',
+        ],
+      },
+      {
+        id: 'sn-39',
+        name: 'さつまいもの甘辛バター炒め',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '10分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'さつまいも', amount: '100g', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+          { name: 'みりん', amount: '小さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          '一口大に切ったさつまいもをバターで炒め、火を通します。',
+          '醤油とみりんを加えて照りが出るまで絡めます。',
+        ],
+      },
+      {
+        id: 'sn-40',
+        name: 'しらす×キャベツのさっと和え',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'しらす干し', amount: '20g', isSeasoning: false },
+          { name: 'キャベツ', amount: '2枚', isSeasoning: false },
+          { name: 'ポン酢', amount: '小さじ2', isSeasoning: true },
+          { name: 'ごま油', amount: '小さじ1/2', isSeasoning: true },
+        ],
+        steps: [
+          'ちぎったキャベツとしらす干しを合わせ、ポン酢とごま油で和えます。',
+        ],
+      },
+      {
+        id: 'sn-41',
+        name: '焼きのりとチーズのおつまみ巻き',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '3分',
+        servings: '1人分',
+        ingredients: [
+          { name: '焼きのり', amount: '2枚', isSeasoning: false },
+          { name: 'とろけるチーズ', amount: '1枚', isSeasoning: false },
+          { name: '醤油', amount: '数滴', isSeasoning: true },
+        ],
+        steps: [
+          '焼きのりにチーズをのせて軽く温めるか巻き、醤油を数滴垂らします。',
+        ],
+      },
+      {
+        id: 'sn-42',
+        name: '小松菜と油揚げのさっと煮',
+        category: '副菜',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '8分',
+        servings: '1人分',
+        ingredients: [
+          { name: '小松菜', amount: '1株', isSeasoning: false },
+          { name: '油揚げ', amount: '1/2枚', isSeasoning: false },
+          { name: 'だしの素', amount: '小さじ1/2', isSeasoning: true },
+          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
+        ],
+        steps: [
+          '切った小松菜と油揚げを、水（80ml）・だしの素・醤油でさっと煮ます。',
+        ],
+      },
+      {
+        id: 'sn-43',
+        name: 'フランスパンのハーブバターのせ',
+        category: 'おつまみ',
+        genre: 'おつまみ・副菜',
+        isSideOrSnack: true,
+        prepTime: '5分',
+        servings: '1人分',
+        ingredients: [
+          { name: 'フランスパン', amount: '2枚', isSeasoning: false },
+          { name: 'バター', amount: '10g', isSeasoning: true },
+          { name: 'パセリ', amount: '少々', isSeasoning: true },
+        ],
+        steps: [
+          'フランスパンを焼き、バターとパセリを塗って仕上げます。',
+        ],
+      },
+    ];
+
+    const DISHES = RAW_DISHES.map((d) => ({
+      ...d,
+      steps: Array.isArray(d.steps) && d.steps.length > 0 ? d.steps : buildDefaultSteps(d),
+    }));
+
+    const STORAGE_KEYS = {
+      SELECTED_INGREDIENTS: 'recipe_app_165_145_steps_v1',
+    };
+
+    const INGREDIENT_CATEGORY_MAP = new Map(
+      INGREDIENTS.map((item) => [item.name, item.category])
+    );
+    const VALID_INGREDIENT_NAMES = new Set(INGREDIENTS.map((i) => i.name));
+
+    // アプリ状態管理
+    const state = {
+      currentView: 'list', // 'list' | 'detail'
+      selectedCategory: INGREDIENT_CATEGORIES[0], // 初期値は先頭カテゴリ（「肉」）
+      selectedIngredients: new Set(),
+      filterMode: 'all', // 'all' | 'can_or_almost' | 'side_snack' | 'few_ingredients'
+      selectedDishId: DISHES[0]?.id ?? null,
+      stepsVisible: false, // 料理切替・画面切替ごとに必ず false にリセット
+      currentAdIndex: 0,
+    };
+
+    // DOM参照（安全に取得）
+    const els = {
+      headerSubtitle: document.getElementById('headerSubtitle'),
+      headerBackBtn: document.getElementById('headerBackBtn'),
+      noticeBanner: document.getElementById('noticeBanner'),
+      noticeBannerText: document.getElementById('noticeBannerText'),
+      closeNoticeBtn: document.getElementById('closeNoticeBtn'),
+      listView: document.getElementById('listView'),
+      detailView: document.getElementById('detailView'),
+      backToListBtn: document.getElementById('backToListBtn'),
+      bottomBackToListBtn: document.getElementById('bottomBackToListBtn'),
+      categoryTabs: document.getElementById('categoryTabs'),
+      ingredientChecklist: document.getElementById('ingredientChecklist'),
+      selectedCountBadge: document.getElementById('selectedCountBadge'),
+      clearAllBtn: document.getElementById('clearAllBtn'),
+      dishList: document.getElementById('dishList'),
+      dishCountText: document.getElementById('dishCountText'),
+      dishDetailContainer: document.getElementById('dishDetailContainer'),
+      toggleStepsBtn: document.getElementById('toggleStepsBtn'),
+      toggleStepsLabel: document.getElementById('toggleStepsLabel'),
+      cookingStepsPanel: document.getElementById('cookingStepsPanel'),
+      cookingStepsList: document.getElementById('cookingStepsList'),
+      filterButtons: document.querySelectorAll('.filter-btn'),
+      randomDishBtn: document.getElementById('randomDishBtn'),
+      adSlotLabel: document.getElementById('adSlotLabel'),
+      currentAdUrlDisplay: document.getElementById('currentAdUrlDisplay'),
+      currentAdLink: document.getElementById('currentAdLink'),
+      rerollAdBtn: document.getElementById('rerollAdBtn'),
+    };
+
+    /**
+     * 画面内通知バナー表示（alert()は使用しない）
+     */
+    function showNotice(message) {
+      if (!els.noticeBanner || !els.noticeBannerText) return;
+      els.noticeBannerText.textContent = String(message || '');
+      els.noticeBanner.classList.remove('hidden');
+    }
+
+    function hideNotice() {
+      if (!els.noticeBanner) return;
+      els.noticeBanner.classList.add('hidden');
+    }
+
+    /**
+     * 調味料判定（isSeasoning === true または調味料カテゴリ・調味料名称）
+     */
+    function isSeasoningItem(ingredient) {
+      if (!ingredient || typeof ingredient !== 'object') return false;
+      if (ingredient.isSeasoning === true) return true;
+      if (INGREDIENT_CATEGORY_MAP.get(ingredient.name) === '調味料') return true;
+      return SEASONING_NAMES.has(ingredient.name);
+    }
+
+    /**
+     * 作り方の開閉状態を更新（料理切替・画面切替時は resetToHidden = true）
+     */
+    function setStepsVisibility(visible, resetToHidden = false) {
+      state.stepsVisible = resetToHidden ? false : Boolean(visible);
+
+      if (els.cookingStepsPanel) {
+        if (state.stepsVisible) {
+          els.cookingStepsPanel.classList.remove('hidden');
+        } else {
+          els.cookingStepsPanel.classList.add('hidden');
+        }
+      }
+      if (els.toggleStepsBtn) {
+        els.toggleStepsBtn.setAttribute('aria-expanded', String(state.stepsVisible));
+      }
+      if (els.toggleStepsLabel) {
+        els.toggleStepsLabel.textContent = state.stepsVisible ? '作り方を隠す' : '作り方を見る';
+      }
+    }
+
+    /**
+     * 画面切り替え（「list」一覧画面 / 「detail」料理詳細画面）
+     */
+    function switchView(viewName, options = {}) {
+      const { rerollAd = false } = options;
+      state.currentView = viewName === 'detail' ? 'detail' : 'list';
+
+      // 画面を切り替える際は作り方を必ず非表示にリセット
+      setStepsVisibility(false, true);
+
+      if (state.currentView === 'detail') {
+        els.listView?.classList.add('hidden');
+        els.detailView?.classList.remove('hidden');
+        els.headerBackBtn?.classList.remove('hidden');
+        if (els.headerSubtitle) {
+          els.headerSubtitle.textContent = '1人分の材料と作り方・おすすめ情報（戻るボタンで一覧へ戻れます）';
+        }
+        renderDishDetail();
+        if (rerollAd) {
+          selectRandomAd(state.currentAdIndex);
+        }
+      } else {
+        els.detailView?.classList.add('hidden');
+        els.listView?.classList.remove('hidden');
+        els.headerBackBtn?.classList.add('hidden');
+        if (els.headerSubtitle) {
+          els.headerSubtitle.textContent =
+            '9分類のタブから家にある食材をチェックすると、作れる料理候補と1人分の材料が表示されます';
+        }
+        renderChecklist();
+        renderDishes();
+      }
+
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (_) {
+        try {
+          window.scrollTo(0, 0);
+        } catch (__) {
+          // 画面スクロール失敗時も安全に継続
+        }
+      }
+    }
+
+    /**
+     * 選択中在庫食材を localStorage に保存
+     */
+    function saveSelectedIngredients() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEYS.SELECTED_INGREDIENTS,
+          JSON.stringify([...state.selectedIngredients])
+        );
+      } catch (err) {
+        console.warn('選択食材の保存に失敗しました:', err);
+      }
+    }
+
+    /**
+     * 保存済みの選択中在庫食材を localStorage から読み込み
+     */
+    function loadSavedIngredients() {
+      state.selectedIngredients.clear();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.SELECTED_INGREDIENTS);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return;
+
+        for (const item of parsed) {
+          if (typeof item === 'string' && VALID_INGREDIENT_NAMES.has(item)) {
+            state.selectedIngredients.add(item);
+          }
+        }
+      } catch (err) {
+        console.warn('保存された食材の読み込みに失敗しました:', err);
+        state.selectedIngredients.clear();
+      }
+    }
+
+    /**
+     * 埋め込み5つの広告URLからランダムに1つ選んで描画
+     */
+    function selectRandomAd(excludeIndex = null) {
+      if (!els.adSlotLabel || !els.currentAdUrlDisplay || !els.currentAdLink) return;
+
+      const rawAds = Array.isArray(EMBEDDED_AD_URLS) ? EMBEDDED_AD_URLS : [];
+      const ads = rawAds.filter((u) => typeof u === 'string' && u.trim().length > 0);
+      if (ads.length === 0) {
+        els.adSlotLabel.textContent = 'おすすめ情報';
+        els.currentAdUrlDisplay.textContent = '広告URLが設定されていません';
+        els.currentAdLink.href = '#';
+        els.currentAdLink.classList.add('opacity-60', 'pointer-events-none');
+        return;
+      }
+
+      let indices = ads.map((_, idx) => idx);
+      if (excludeIndex !== null && ads.length > 1) {
+        indices = indices.filter((idx) => idx !== excludeIndex);
+      }
+
+      const chosenIdx = indices[Math.floor(Math.random() * indices.length)];
+      state.currentAdIndex = chosenIdx;
+      const chosenUrl = ads[chosenIdx].trim();
+
+      els.adSlotLabel.textContent = `ピックアップ広告 #${chosenIdx + 1}`;
+      els.currentAdUrlDisplay.textContent = chosenUrl;
+
+      const safeHref = /^https?:\/\//i.test(chosenUrl) ? chosenUrl : '#';
+      els.currentAdLink.href = safeHref;
+      if (safeHref === '#') {
+        els.currentAdLink.classList.add('opacity-60', 'pointer-events-none');
+      } else {
+        els.currentAdLink.classList.remove('opacity-60', 'pointer-events-none');
+      }
+    }
+
+    /**
+     * レシピごとのマッチング状況を計算（調味料は不足食材カウントから除外）
+     */
+    function evaluateDish(dish) {
+      const safeIngredients = Array.isArray(dish.ingredients) ? dish.ingredients : [];
+      const targetIngredients = safeIngredients.filter((item) => !isSeasoningItem(item));
+      const totalCount = targetIngredients.length;
+      const matched = [];
+      const missing = [];
+
+      for (const item of targetIngredients) {
+        if (state.selectedIngredients.has(item.name)) {
+          matched.push(item);
+        } else {
+          missing.push(item);
+        }
+      }
+
+      const matchedCount = matched.length;
+      const missingCount = missing.length;
+      const matchRate = totalCount > 0 ? Math.round((matchedCount / totalCount) * 100) : 100;
+
+      let status = 'need_more';
+      let statusLabel = `あと${missingCount}品`;
+      let badgeClass = 'badge-need-more';
+
+      if (missingCount === 0) {
+        status = 'can_make';
+        statusLabel = '作れる';
+        badgeClass = 'badge-can-make';
+      } else if (missingCount <= 2) {
+        status = 'almost';
+        statusLabel = `あと${missingCount}品`;
+        badgeClass = 'badge-almost';
+      }
+
+      return {
+        dish,
+        matchedCount,
+        missingCount,
+        missing,
+        totalCount,
+        matchRate,
+        status,
+        statusLabel,
+        badgeClass,
+      };
+    }
+
+    /**
+     * 現在のフィルター条件に一致する評価済み料理リストを取得
+     */
+    function getFilteredEvaluatedDishes() {
+      const evaluated = DISHES.map(evaluateDish);
+
+      // 並び順：不足食材（調味料除外）が少ない順 → 非調味料の材料数が少ない順 → マッチ率が高い順
+      evaluated.sort((a, b) => {
+        if (a.missingCount !== b.missingCount) {
+          return a.missingCount - b.missingCount;
+        }
+        if (a.totalCount !== b.totalCount) {
+          return a.totalCount - b.totalCount;
+        }
+        return b.matchRate - a.matchRate;
+      });
+
+      return evaluated.filter((entry) => {
+        if (state.filterMode === 'can_or_almost') {
+          return entry.missingCount <= 2;
+        }
+        if (state.filterMode === 'side_snack') {
+          return (
+            Boolean(entry.dish.isSideOrSnack) ||
+            entry.dish.category === 'おつまみ' ||
+            entry.dish.category === '副菜'
+          );
+        }
+        if (state.filterMode === 'few_ingredients') {
+          const totalAllIngredients = Array.isArray(entry.dish.ingredients)
+            ? entry.dish.ingredients.length
+            : 0;
+          return totalAllIngredients <= 3 || entry.totalCount <= 2;
+        }
+        return true;
+      });
+    }
+
+    /**
+     * 分類タブを描画（「すべて」タブなし・9分類のみ）
+     */
+    function renderCategoryTabs() {
+      if (!els.categoryTabs) return;
+      els.categoryTabs.innerHTML = '';
+
+      INGREDIENT_CATEGORIES.forEach((category) => {
+        const isActive = state.selectedCategory === category;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(isActive));
+        btn.className = `${
+          isActive ? 'btn-primary' : 'btn-secondary'
+        } px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer`;
+        btn.textContent = category;
+
+        btn.addEventListener('click', () => {
+          state.selectedCategory = category;
+          renderCategoryTabs();
+          renderChecklist();
+        });
+
+        els.categoryTabs.appendChild(btn);
+      });
+    }
+
+    /**
+     * 選択中の分類タブに該当する食材を描画
+     */
+    function renderChecklist() {
+      if (!els.ingredientChecklist || !els.selectedCountBadge) return;
+      els.selectedCountBadge.textContent = `選択中の在庫：${state.selectedIngredients.size}品`;
+      els.ingredientChecklist.innerHTML = '';
+
+      const filteredIngredients = INGREDIENTS.filter(
+        (item) => item.category === state.selectedCategory
+      );
+
+      filteredIngredients.forEach((item) => {
+        const name = item.name;
+        const isSelected = state.selectedIngredients.has(name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('aria-pressed', String(isSelected));
+        btn.className = `ingredient-chip px-3.5 py-2 text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 ${
+          isSelected ? 'is-selected' : ''
+        }`;
+        btn.innerHTML = `
+          <span>${isSelected ? '✓' : '＋'}</span>
+          <span>${escapeHtml(name)}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (state.selectedIngredients.has(name)) {
+            state.selectedIngredients.delete(name);
+          } else {
+            state.selectedIngredients.add(name);
+          }
+          saveSelectedIngredients();
+          renderChecklist();
+          renderDishes();
+        });
+        els.ingredientChecklist.appendChild(btn);
+      });
+    }
+
+    /**
+     * 料理候補の一覧を描画
+     */
+    function renderDishes() {
+      if (!els.dishList || !els.dishCountText) return;
+
+      const filtered = getFilteredEvaluatedDishes();
+      els.dishCountText.textContent = `${filtered.length}件表示（全${DISHES.length}品）`;
+      els.dishList.innerHTML = '';
+
+      if (filtered.length === 0) {
+        els.dishList.innerHTML = `
+          <div class="sub-panel p-6 text-center space-y-2 col-span-full">
+            <p class="text-sm font-semibold text-[var(--text-primary)]">
+              条件に合う料理候補が見つかりませんでした
+            </p>
+            <p class="text-xs text-[var(--text-secondary)]">
+              「すべて」を押すか、別のフィルターや食材チェックをお試しください。
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((entry) => {
+        const { dish, matchedCount, totalCount, matchRate, statusLabel, badgeClass } = entry;
+        const isActive = dish.id === state.selectedDishId;
+        const snackBadge = dish.isSideOrSnack
+          ? `<span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-semibold">おつまみ・副菜</span>`
+          : '';
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `dish-card w-full text-left p-4 cursor-pointer block ${
+          isActive ? 'is-active' : ''
+        }`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded bg-[var(--bg-accent-soft)] text-[var(--accent-primary)] text-[11px] font-bold">
+                  ${escapeHtml(dish.category)}
+                </span>
+                ${snackBadge}
+                <span class="text-[11px] text-[var(--text-muted)]">⏱ ${escapeHtml(dish.prepTime)}</span>
+              </div>
+              <h3 class="text-base font-bold text-[var(--text-primary)]">${escapeHtml(dish.name)}</h3>
+            </div>
+            <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
+              ${escapeHtml(statusLabel)}
+            </span>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-[var(--border-color)]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+            <span>マッチ率：<strong>${matchRate}%</strong>（${matchedCount}/${totalCount}品・調味料除く）</span>
+            <span class="font-semibold text-[var(--accent-primary)]">
+              1人分の材料を見る →
+            </span>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          state.selectedDishId = dish.id;
+          switchView('detail', { rerollAd: true });
+        });
+
+        els.dishList.appendChild(card);
+      });
+    }
+
+    /**
+     * 選択された料理の「1人分に必要な材料」と「作り方リスト」を描画
+     */
+    function renderDishDetail() {
+      if (!els.dishDetailContainer) return;
+
+      const dish = DISHES.find((d) => d.id === state.selectedDishId) || DISHES[0];
+      if (!dish) {
+        els.dishDetailContainer.innerHTML =
+          '<p class="text-sm text-[var(--text-muted)]">料理データが登録されていません。</p>';
+        return;
+      }
+
+      const info = evaluateDish(dish);
+      const missingSummaryText =
+        info.missingCount === 0
+          ? '足りない食材はありません（調味料は不足判定から除外・食材未選択でも作れる料理です）'
+          : `足りない食材（調味料除く）：${info.missing.map((m) => escapeHtml(m.name)).join('、')}`;
+
+      const itemsHtml = dish.ingredients
+        .map((ing) => {
+          const seasoningItem = isSeasoningItem(ing);
+          const hasIt = !seasoningItem && state.selectedIngredients.has(ing.name);
+
+          let statusBadge = '';
+          let rowHighlightClass = 'border-[var(--border-color)] bg-[var(--bg-surface)]';
+          if (seasoningItem) {
+            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">調味料（対象外）</span>`;
+          } else if (hasIt) {
+            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full badge-can-make">在庫あり</span>`;
+            rowHighlightClass = 'border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary-soft)]/35';
+          } else {
+            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full badge-need-more">足りない食材</span>`;
+            rowHighlightClass = 'border-[var(--border-color)] bg-[var(--bg-surface)]';
+          }
+
+          return `
+            <li class="flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl border ${rowHighlightClass}">
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="font-semibold text-sm text-[var(--text-primary)]">${escapeHtml(ing.name)}</span>
+                ${statusBadge}
+              </div>
+              <div class="shrink-0 text-right">
+                <span class="text-sm font-bold text-[var(--text-primary)]">
+                  ${escapeHtml(ing.amount)}
+                </span>
+              </div>
+            </li>
+          `;
+        })
+        .join('');
+
+      const snackLabel = dish.isSideOrSnack
+        ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--text-secondary)]">おつまみ・副菜</span>`
+        : '';
+
+      els.dishDetailContainer.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--bg-accent-soft)] text-[var(--accent-primary)]">
+                  ${escapeHtml(dish.category)}
+                </span>
+                ${snackLabel}
+                <span class="text-xs font-semibold text-[var(--text-secondary)]">
+                  ${escapeHtml(dish.servings || '1人分')}・目安 ${escapeHtml(dish.prepTime)}
+                </span>
+              </div>
+              <h3 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">${escapeHtml(dish.name)}</h3>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold ${info.badgeClass}">
+              ${escapeHtml(info.statusLabel)}
+            </span>
+          </div>
+
+          <div class="sub-panel p-3.5 space-y-1 text-xs">
+            <div class="text-[var(--text-secondary)]">
+              マッチ率：<strong class="text-[var(--text-primary)]">${info.matchRate}%</strong>（${info.matchedCount}/${info.totalCount}品・調味料除く）
+            </div>
+            <p class="font-semibold text-[var(--text-primary)]">${missingSummaryText}</p>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-[var(--text-primary)] mb-2.5">
+              1人分に必要な材料・分量
+            </h4>
+            <ul class="space-y-2">
+              ${itemsHtml}
+            </ul>
+          </div>
+        </div>
+      `;
+
+      // 作り方リストを更新
+      if (els.cookingStepsList) {
+        const steps = Array.isArray(dish.steps) && dish.steps.length > 0 ? dish.steps : buildDefaultSteps(dish);
+        els.cookingStepsList.innerHTML = steps
+          .map(
+            (stepText, idx) => `
+              <li class="flex items-start gap-2.5">
+                <span class="shrink-0 w-5 h-5 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold inline-flex items-center justify-center mt-0.5">
+                  ${idx + 1}
+                </span>
+                <span class="flex-1">${escapeHtml(stepText)}</span>
+              </li>
+            `
+          )
+          .join('');
+      }
+    }
+
+    /**
+     * おまかせで1品選ぶ（献立決めが面倒なとき・食材が少ないときの支援）
+     */
+    function pickRandomDish() {
+      try {
+        const filtered = getFilteredEvaluatedDishes().map((entry) => entry.dish);
+        let pool = filtered.length > 0 ? filtered : DISHES;
+
+        if (state.selectedIngredients.size > 0 && state.filterMode === 'all') {
+          const prioritized = evaluatedSortedPoolByMissing();
+          if (prioritized.length > 0) {
+            pool = prioritized;
+          }
+        } else if (state.selectedIngredients.size === 0 && state.filterMode === 'all') {
+          const lightPool = DISHES.filter((d) => {
+            const nonSeasoning = d.ingredients.filter((i) => !isSeasoningItem(i)).length;
+            return d.isSideOrSnack || nonSeasoning <= 2;
+          });
+          if (lightPool.length > 0) {
+            pool = lightPool;
+          }
+        }
+
+        if (!Array.isArray(pool) || pool.length === 0) {
+          showNotice('選べる料理が見つかりませんでした。');
+          return;
+        }
+
+        const candidates =
+          pool.length > 1 ? pool.filter((d) => d.id !== state.selectedDishId) : pool;
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+
+        state.selectedDishId = chosen.id;
+        hideNotice();
+        switchView('detail', { rerollAd: true });
+      } catch (err) {
+        console.error('おまかせ選択中にエラーが発生しました:', err);
+        showNotice('おまかせ選択に失敗しました。もう一度お試しください。');
+      }
+    }
+
+    /**
+     * 在庫選択時に不足食材が少ない上位候補を抽出する補助関数
+     */
+    function evaluatedSortedPoolByMissing() {
+      const sorted = DISHES.map(evaluateDish).sort((a, b) => a.missingCount - b.missingCount);
+      if (sorted.length === 0) return [];
+      const minMissing = sorted[0].missingCount;
+      const topGroup = sorted.filter((item) => item.missingCount <= minMissing + 1).map((x) => x.dish);
+      return topGroup.length > 0 ? topGroup : sorted.slice(0, Math.min(10, sorted.length)).map((x) => x.dish);
+    }
+
+    /**
+     * HTMLエスケープ
+     */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * イベントリスナー登録
+     */
+    function bindEvents() {
+      const goBackToList = () => switchView('list');
+      els.headerBackBtn?.addEventListener('click', goBackToList);
+      els.backToListBtn?.addEventListener('click', goBackToList);
+      els.bottomBackToListBtn?.addEventListener('click', goBackToList);
+      els.closeNoticeBtn?.addEventListener('click', hideNotice);
+
+      // 1人分の材料の下にある「作り方を見る / 隠す」トグルボタン
+      els.toggleStepsBtn?.addEventListener('click', () => {
+        setStepsVisibility(!state.stepsVisible, false);
+      });
+
+      els.clearAllBtn?.addEventListener('click', () => {
+        state.selectedIngredients.clear();
+        saveSelectedIngredients();
+        renderChecklist();
+        renderDishes();
+      });
+
+      els.filterButtons?.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-filter');
+          if (!mode) return;
+          state.filterMode = mode;
+
+          els.filterButtons.forEach((b) => {
+            const active = b.getAttribute('data-filter') === mode;
+            b.className = `filter-btn ${
+              active ? 'btn-primary' : 'btn-secondary'
+            } px-3 py-2 text-xs font-semibold cursor-pointer`;
+          });
+
+          renderDishes();
+        });
+      });
+
+      els.randomDishBtn?.addEventListener('click', pickRandomDish);
+
+      els.rerollAdBtn?.addEventListener('click', () => {
+        selectRandomAd(state.currentAdIndex);
+      });
+    }
+
+    // 初期化実行
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadSavedIngredients();
+        bindEvents();
+        renderCategoryTabs();
+        renderChecklist();
+        renderDishes();
+        selectRandomAd(null);
+        switchView('list');
+      } catch (err) {
+        console.error('初期化エラー:', err);
+        showNotice('画面の初期化中に問題が発生しました。再読み込みをお試しください。');
+      }
+    });
+  </script>
+</body>
+</html>
