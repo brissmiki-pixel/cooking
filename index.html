@@ -4,1507 +4,1263 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>食材から探す！料理候補＆1人分材料リスト</title>
-  <!-- Google Fonts: Inter & Noto Sans JP -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
   <style>
-    /* =====================================================================
-       デザインカスタマイズ用 CSSカスタムプロパティ（:root変数）
-       色・角丸・影・余白などをここから簡単に調整できます
-    ===================================================================== */
-    :root {
-      --bg-page: #fdfaf5;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f7f2e8;
-      --bg-accent-soft: #fff2e6;
-      --text-primary: #27231f;
-      --text-secondary: #685f56;
-      --text-muted: #8c8277;
-      --accent-primary: #e06d2b;
-      --accent-primary-hover: #c85a1c;
-      --accent-secondary: #2e7d5b;
-      --accent-secondary-soft: #e6f4ee;
-      --warn-soft: #fef6e4;
-      --warn-text: #9a5b00;
-      --border-color: #eadfd0;
-      --radius-sm: 10px;
-      --radius-md: 16px;
-      --radius-lg: 22px;
-      --shadow-card: 0 6px 20px rgba(62, 43, 24, 0.05);
-      --shadow-float: 0 12px 30px rgba(62, 43, 24, 0.12);
-    }
-
-    html,
+    * { box-sizing: border-box; }
     body {
-      max-width: 100%;
-      overflow-x: hidden;
+      margin: 0;
+      padding: 16px;
+      background: linear-gradient(180deg, #fff8ee 0%, #faebd7 100%);
+      color: #3b2416;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      line-height: 1.55;
     }
-
-    body {
-      background-color: var(--bg-page);
-      color: var(--text-primary);
-      font-family: "Noto Sans JP", "Inter", sans-serif;
-      line-height: 1.6;
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .card {
+      background: #fffdf9;
+      border: 1px solid #edd4b4;
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 18px rgba(168, 76, 20, 0.08);
     }
-
-    .app-card {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-card);
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
     }
-
-    .sub-panel {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-md);
+    h1 { font-size: 20px; margin: 0 0 4px; color: #7c270b; }
+    h2 { font-size: 16px; margin: 0; color: #5e220c; }
+    .sub { font-size: 13px; color: #78533b; margin: 0 0 12px; }
+    .badge-count {
+      background: #ffe5cc;
+      color: #b83b0e;
+      border: 1px solid #f5b682;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
     }
-
+    .btn {
+      border: 1px solid #e7c39b;
+      background: #fff3e2;
+      color: #4a2915;
+      border-radius: 11px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { border-color: #d94e1f; background: #ffe3c4; }
+    .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background-color: var(--accent-primary);
+      background: linear-gradient(135deg, #e0531f 0%, #c93b12 100%);
       color: #ffffff;
-      border-radius: var(--radius-sm);
-      transition: background-color 0.18s ease, transform 0.12s ease;
+      border-color: #b8340e;
+      box-shadow: 0 3px 10px rgba(201, 59, 18, 0.22);
     }
     .btn-primary:hover {
-      background-color: var(--accent-primary-hover);
-    }
-    .btn-primary:active {
-      transform: scale(0.98);
-    }
-
-    .btn-secondary {
-      background-color: var(--bg-subtle);
-      color: var(--text-primary);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-sm);
-      transition: background-color 0.18s ease, border-color 0.18s ease;
-    }
-    .btn-secondary:hover {
-      background-color: var(--bg-accent-soft);
-      border-color: var(--accent-primary);
-    }
-
-    /* 食材チェックチップ */
-    .ingredient-chip {
-      border: 1.5px solid var(--border-color);
-      background-color: var(--bg-surface);
-      color: var(--text-primary);
-      border-radius: 9999px;
-      transition: all 0.15s ease;
-      user-select: none;
-    }
-    .ingredient-chip:hover {
-      border-color: var(--accent-primary);
-      background-color: var(--bg-accent-soft);
-    }
-    .ingredient-chip.is-selected {
-      background-color: var(--accent-primary);
-      border-color: var(--accent-primary);
+      background: linear-gradient(135deg, #c93b12 0%, #a92d0b 100%);
       color: #ffffff;
-      font-weight: 600;
-      box-shadow: 0 3px 10px rgba(224, 109, 43, 0.25);
     }
-
-    /* 料理候補カード */
+    .tabs, .chips, .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      border: 1.5px solid #e8c6a2;
+      background: #ffffff;
+      color: #3b2416;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chip:hover { border-color: #e0531f; background: #fff0de; }
+    .chip.active {
+      background: linear-gradient(135deg, #e0531f 0%, #c93b12 100%);
+      border-color: #b8340e;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 3px 8px rgba(201, 59, 18, 0.22);
+    }
+    .dish-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
     .dish-card {
-      border: 1.5px solid var(--border-color);
-      background-color: var(--bg-surface);
-      border-radius: var(--radius-md);
-      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      border: 1.5px solid #edd4b4;
+      background: #ffffff;
+      border-radius: 15px;
+      padding: 14px;
+      text-align: left;
+      cursor: pointer;
+      width: 100%;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
     }
     .dish-card:hover {
+      border-color: #e0531f;
+      background: #fff7ec;
       transform: translateY(-2px);
-      border-color: var(--accent-primary);
-      box-shadow: var(--shadow-float);
     }
-    .dish-card.is-active {
-      border-color: var(--accent-primary);
-      background-color: var(--bg-accent-soft);
+    .dish-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .dish-title { font-size: 15px; font-weight: 700; margin: 5px 0 6px; color: #3b2416; }
+    .tag {
+      display: inline-block;
+      background: #ffe6cc;
+      color: #b83b0e;
+      border-radius: 7px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 700;
     }
-
-    /* ステータスバッジ */
-    .badge-can-make {
-      background-color: var(--accent-secondary-soft);
-      color: var(--accent-secondary);
+    .status-ok { background: #e3f4e8; color: #256d42; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .status-almost { background: #fff0c2; color: #9c5700; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .status-need { background: #f8ead8; color: #78533b; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .dish-meta { font-size: 12px; color: #78533b; border-top: 1px solid #f5e5d0; padding-top: 8px; margin-top: 8px; display: flex; justify-content: space-between; }
+    .ing-list { list-style: none; padding: 0; margin: 12px 0; }
+    .ing-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border: 1px solid #edd4b4;
+      background: #ffffff;
+      border-radius: 11px;
+      margin-bottom: 8px;
+      font-size: 13px;
     }
-    .badge-almost {
-      background-color: var(--warn-soft);
-      color: var(--warn-text);
+    .steps-box {
+      background: #fff4e4;
+      border: 1px solid #e7c39b;
+      border-radius: 13px;
+      padding: 14px;
+      margin-top: 10px;
     }
-    .badge-need-more {
-      background-color: var(--bg-subtle);
-      color: var(--text-secondary);
+    .steps-box ol { margin: 6px 0 0; padding-left: 20px; }
+    .steps-box li { margin-bottom: 6px; font-size: 13px; }
+    .ad-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      border: 1.5px solid #e7c39b;
+      background: linear-gradient(135deg, #fffdf9 0%, #fff3e3 100%);
+      border-radius: 16px;
+      padding: 14px;
+      margin-top: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-
-    /* 広告表示スタイル（外枠・点線ボックスなし／自然なカード表示） */
-    .ad-box {
-      background: transparent;
-      border: none;
-      border-radius: 0;
+    .ad-card:hover {
+      border-color: #e0531f;
+      box-shadow: 0 6px 16px rgba(184, 59, 14, 0.12);
     }
-
-    /* 楽天アフィリエイト埋め込みHTMLのレスポンシブ最適化（リンク・画像・トラッキングは改変しない） */
-    .rakuten-responsive-wrap > table,
-    .rakuten-responsive-wrap > table > tbody > tr > td > div {
-      width: 100% !important;
-      max-width: 504px !important;
-      box-sizing: border-box !important;
+    .ad-inner {
+      display: flex;
+      align-items: center;
+      gap: 14px;
     }
-    .rakuten-responsive-wrap div > table {
-      width: 100% !important;
+    .ad-thumb-wrap {
+      width: 96px;
+      height: 96px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffe8cf;
+      border: 1px solid #e7c39b;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
     }
-    .rakuten-responsive-wrap div > table > tbody > tr {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      gap: 12px !important;
+    .ad-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
-    .rakuten-responsive-wrap div > table > tbody > tr > td:first-child {
-      width: auto !important;
-      max-width: 240px !important;
-      flex: 0 0 44% !important;
+    .ad-thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #ffe7cb 0%, #ffd2a6 100%);
+      color: #a8320b;
+      font-weight: 700;
+      text-align: center;
+      padding: 4px;
     }
-    .rakuten-responsive-wrap div > table > tbody > tr > td:first-child img {
-      width: 100% !important;
-      max-width: 240px !important;
-      height: auto !important;
-      margin: 0 auto !important;
-      display: block !important;
-    }
-    .rakuten-responsive-wrap div > table > tbody > tr > td:last-child {
-      display: block !important;
-      width: auto !important;
-      flex: 1 1 56% !important;
-      min-width: 0 !important;
-    }
+    .hidden { display: none; }
     @media (max-width: 520px) {
-      .rakuten-responsive-wrap div > table > tbody > tr {
-        flex-direction: column !important;
-        align-items: stretch !important;
-      }
-      .rakuten-responsive-wrap div > table > tbody > tr > td:first-child,
-      .rakuten-responsive-wrap div > table > tbody > tr > td:last-child {
-        flex: 1 1 auto !important;
-        max-width: 100% !important;
-        width: 100% !important;
-      }
+      .ad-inner { flex-direction: column; align-items: flex-start; }
+      .ad-thumb-wrap { width: 100%; height: 150px; }
     }
   </style>
 </head>
-<body class="min-h-screen antialiased">
-  <!-- =====================================================================
-       ヘッダーエリア（一覧画面・詳細画面の2画面切替に対応）
-  ===================================================================== -->
-  <header class="border-b border-[var(--border-color)] bg-[var(--bg-surface)] sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3">
-      <div class="min-w-0">
-        <h1 class="text-base sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] truncate">
-          🍳 食材から探す！料理候補＆1人分材料リスト
-        </h1>
-        <p id="headerSubtitle" class="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5 truncate">
-          9分類のタブから家にある食材をチェックすると、作れる料理候補と1人分の材料が表示されます
-        </p>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="top-bar">
+        <div>
+          <h1>🍳 食材から探す！料理候補＆1人分材料リスト</h1>
+          <p class="sub" id="subText">9分類のタブから家にある食材をチェックすると、作れる料理候補と1人分の材料が表示されます</p>
+        </div>
+        <button type="button" class="btn hidden" id="topBackBtn">← 料理候補に戻る</button>
       </div>
-      <button
-        type="button"
-        id="headerBackBtn"
-        class="hidden btn-secondary px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer shrink-0"
-      >
-        ← 料理候補に戻る
-      </button>
-    </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
-    <!-- 画面内通知バナー（alert()は一切使用しない） -->
-    <div
-      id="noticeBanner"
-      class="hidden mb-4 sub-panel px-4 py-3 text-xs sm:text-sm text-[var(--text-primary)] flex items-center justify-between gap-3"
-      role="status"
-    >
-      <span id="noticeBannerText"></span>
-      <button
-        type="button"
-        id="closeNoticeBtn"
-        class="text-xs font-bold text-[var(--accent-primary)] cursor-pointer shrink-0 p-1"
-      >
-        閉じる
-      </button>
     </div>
 
-    <!-- ===================================================================
-         画面1：食材チェック＆料理候補一覧画面
-    =================================================================== -->
-    <div id="listView" class="space-y-6">
-      <!-- 1. 食材の在庫選択（9分類タブ切り替え・「すべて」タブなし） -->
-      <section class="app-card p-4 sm:p-6" aria-labelledby="ingredientsHeading">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h2 id="ingredientsHeading" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              ① 家にある食材をチェック（全165品・9分類）
-            </h2>
-            <span
-              id="selectedCountBadge"
-              class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[var(--bg-accent-soft)] text-[var(--accent-primary)] border border-[var(--accent-primary)]/25"
-            >
-              選択中の在庫：0品
-            </span>
+    <!-- 一覧画面 -->
+    <div id="listView">
+      <div class="card">
+        <div class="top-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2>① 家にある食材をチェック（全165品・9分類）</h2>
+            <span class="badge-count" id="countBadge">選択中の在庫：0品</span>
           </div>
-          <button
-            type="button"
-            id="clearAllBtn"
-            class="btn-secondary px-3.5 py-2 text-xs sm:text-sm font-medium cursor-pointer"
-          >
-            選択中の在庫をクリア
-          </button>
+          <button type="button" class="btn" id="clearBtn">選択をクリア</button>
         </div>
+        <div class="tabs" id="categoryTabs"></div>
+        <div class="chips" id="ingredientChips"></div>
+      </div>
 
-        <div class="mb-4">
-          <p class="text-xs sm:text-sm text-[var(--text-secondary)] mb-2.5">
-            分類タブを押して家にある食材をタップしてください。食材がなくても「おつまみ・副菜」や「少ない食材でOK」からすぐ探せます。
-          </p>
-          <div id="categoryTabs" class="flex flex-wrap gap-2" role="tablist" aria-label="食材の分類"></div>
-        </div>
-
-        <div id="ingredientChecklist" class="flex flex-wrap gap-2 sm:gap-2.5"></div>
-      </section>
-
-      <!-- 2. 料理候補の一覧＆献立おまかせ支援 -->
-      <section class="app-card p-4 sm:p-6" aria-labelledby="dishesHeading">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="card">
+        <div class="top-bar">
           <div>
-            <h2 id="dishesHeading" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              ② 料理候補の一覧（和食・中華・フレンチ・おつまみ・副菜 全145品）
-            </h2>
-            <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-              献立を考えるのが面倒なときは「おまかせで1品選ぶ」を押すとすぐ1品決まります。
-            </p>
+            <h2 id="dishSectionTitle">② 料理候補の一覧（全155品）</h2>
+            <p class="sub" style="margin:2px 0 0;">料理をタップすると1人分の材料・作り方・おすすめPRが見られます</p>
           </div>
-          <span id="dishCountText" class="text-xs font-medium text-[var(--text-muted)]"></span>
+          <button type="button" class="btn btn-primary" id="randomBtn">🎲 おまかせで1品選ぶ</button>
         </div>
-
-        <!-- 表示フィルター＆おまかせボタン -->
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div class="flex flex-wrap gap-2" role="group" aria-label="料理候補の表示フィルター">
-            <button
-              type="button"
-              data-filter="all"
-              class="filter-btn btn-primary px-3 py-2 text-xs font-semibold cursor-pointer"
-            >
-              すべて
-            </button>
-            <button
-              type="button"
-              data-filter="can_or_almost"
-              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
-            >
-              作れる・あと少し
-            </button>
-            <button
-              type="button"
-              data-filter="side_snack"
-              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
-            >
-              おつまみ・副菜
-            </button>
-            <button
-              type="button"
-              data-filter="few_ingredients"
-              class="filter-btn btn-secondary px-3 py-2 text-xs font-semibold cursor-pointer"
-            >
-              少ない食材でOK
-            </button>
-          </div>
-
-          <button
-            type="button"
-            id="randomDishBtn"
-            class="btn-primary px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <span aria-hidden="true">🎲</span>
-            <span>おまかせで1品選ぶ</span>
-          </button>
+        <div class="filters" id="filterBar">
+          <button type="button" class="btn btn-primary" data-filter="all">すべて</button>
+          <button type="button" class="btn" data-filter="can_or_almost">作れる・あと少し</button>
+          <button type="button" class="btn" data-filter="side_snack">おつまみ・副菜</button>
+          <button type="button" class="btn" data-filter="few">少ない食材でOK</button>
         </div>
-
-        <div id="dishList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-      </section>
+        <p class="sub" id="resultSummary"></p>
+        <div class="dish-grid" id="dishGrid"></div>
+      </div>
     </div>
 
-    <!-- ===================================================================
-         画面2：料理詳細（1人分の必要な材料・作り方切替・ランダム広告）画面
-    =================================================================== -->
-    <div id="detailView" class="hidden max-w-3xl mx-auto space-y-5">
-      <div class="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          id="backToListBtn"
-          class="btn-secondary px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
-        >
-          <span aria-hidden="true">←</span>
-          <span>料理候補に戻る</span>
-        </button>
-        <span class="text-xs font-medium text-[var(--text-muted)]">1人分の材料＆作り方</span>
-      </div>
-
-      <section class="app-card p-4 sm:p-7 space-y-6" aria-labelledby="detailHeading">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] pb-3">
-          <h2 id="detailHeading" class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-            1人分に必要な材料
-          </h2>
-          <span class="text-xs text-[var(--text-muted)]">調味料は不足判定から除外</span>
+    <!-- 詳細画面 -->
+    <div id="detailView" class="hidden">
+      <div class="card">
+        <div class="top-bar">
+          <button type="button" class="btn" id="detailBackBtn">← 料理候補に戻る</button>
+          <span style="font-size:12px;color:#78533b;">1人分の材料＆作り方</span>
         </div>
+        <div id="detailBody"></div>
 
-        <!-- 選択料理の詳細表示エリア -->
-        <div id="dishDetailContainer"></div>
-
-        <!-- 1人分の材料の下に配置する「作り方を見る / 隠す」トグルボタンと手順表示 -->
-        <div id="stepsSection" class="space-y-3 pt-1">
-          <button
-            type="button"
-            id="toggleStepsBtn"
-            aria-expanded="false"
-            aria-controls="cookingStepsPanel"
-            class="btn-secondary w-full sm:w-auto px-4 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2"
-          >
-            <span aria-hidden="true">📖</span>
-            <span id="toggleStepsLabel">作り方を見る</span>
-          </button>
-
-          <div
-            id="cookingStepsPanel"
-            class="hidden sub-panel p-4 sm:p-5 space-y-2.5"
-            aria-label="作り方の手順"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <h4 class="text-sm font-bold text-[var(--text-primary)]">作り方の手順（1人分目安）</h4>
-              <span class="text-[11px] text-[var(--text-muted)]">タップで開閉できます</span>
-            </div>
-            <ol id="cookingStepsList" class="space-y-2 text-xs sm:text-sm text-[var(--text-primary)]"></ol>
+        <div style="margin-top:14px;">
+          <button type="button" class="btn" id="toggleStepsBtn">📖 作り方を見る</button>
+          <div class="steps-box hidden" id="stepsBox">
+            <strong style="font-size:13px;color:#5e220c;">作り方の手順（1人分目安）</strong>
+            <ol id="stepsList"></ol>
           </div>
         </div>
 
-        <!-- ランダム広告エリア（外枠なしの自然なカード表示） -->
-        <div id="adSection" class="ad-box pt-1 space-y-3">
-
-          <!-- 通常カード広告表示 -->
-          <a
-            id="currentAdCardLink"
-            href="#"
-            target="_blank"
-            rel="noopener noreferrer sponsored"
-            class="group block bg-[var(--bg-surface)] border border-[var(--border-color)] hover:border-[var(--accent-primary)]/60 rounded-2xl p-4 sm:p-5 transition shadow-sm hover:shadow"
-          >
-            <div class="flex items-center gap-4 sm:gap-5">
-              <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-[var(--bg-subtle)] shrink-0 flex items-center justify-center relative">
-                <img
-                  id="currentAdImage"
-                  src=""
-                  alt=""
-                  class="w-full h-full object-cover"
-                />
-                <div
-                  id="currentAdFallbackVisual"
-                  class="hidden w-full h-full flex-col items-center justify-center bg-gradient-to-br from-[#fff5ea] to-[#fde5cb] text-[#c85a1c] p-2 text-center"
-                >
-                  <span id="currentAdIcon" class="text-3xl leading-none mb-1.5" aria-hidden="true">🍳</span>
-                  <span id="currentAdBadgeText" class="text-[10px] font-bold tracking-wider">PICK UP</span>
+        <div style="margin-top:22px;">
+          <div class="top-bar" style="margin-bottom:4px;">
+            <span style="font-size:12px;color:#8c5838;font-weight:700;">おすすめアイテム（PR・5枠ランダム）</span>
+            <button type="button" class="btn" id="rerollAdBtn" style="padding:4px 10px;font-size:12px;">別のPRを表示 ↻</button>
+          </div>
+          <a class="ad-card" id="adLink" href="#" target="_blank" rel="noopener noreferrer sponsored">
+            <div class="ad-inner">
+              <div class="ad-thumb-wrap">
+                <img class="ad-thumb-img" id="adImg" src="" alt="" />
+                <div class="ad-thumb-fallback" id="adFallback">
+                  <span style="font-size:26px;line-height:1.1;" id="adIcon">✂️</span>
+                  <span style="font-size:10px;margin-top:4px;">PICK UP</span>
                 </div>
               </div>
-
-              <div class="min-w-0 flex-1 space-y-1.5">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span
-                    id="currentAdTag"
-                    class="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-[var(--bg-accent-soft)] text-[var(--accent-primary)]"
-                  >
-                    PR
-                  </span>
-                  <span id="currentAdSponsor" class="text-xs font-medium text-[var(--text-muted)] truncate"></span>
-                </div>
-                <div
-                  id="currentAdTitle"
-                  class="text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors line-clamp-2"
-                ></div>
-                <p
-                  id="currentAdDesc"
-                  class="text-xs sm:text-sm text-[var(--text-secondary)] line-clamp-2"
-                ></p>
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11px;color:#c93b12;font-weight:700;" id="adSponsor">楽天市場</div>
+                <div style="font-size:15px;font-weight:700;color:#3b2416;margin-top:2px;" id="adTitle"></div>
+                <div style="font-size:12px;color:#78533b;margin-top:2px;" id="adDesc"></div>
               </div>
-
-              <div class="shrink-0 self-center">
-                <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--bg-accent-soft)] text-[var(--accent-primary)] group-hover:bg-[var(--accent-primary)] group-hover:text-white transition-colors text-base font-bold">
-                  ›
-                </span>
-              </div>
+              <div style="font-size:20px;color:#c93b12;font-weight:700;">›</div>
             </div>
           </a>
-
-          <!-- 楽天アフィリエイト埋め込みHTML広告（対象アイテム選択時に表示・レスポンシブ最適化） -->
-          <div id="currentAdEmbedContainer" class="hidden rakuten-responsive-wrap"></div>
         </div>
-
-        <div class="pt-2 border-t border-[var(--border-color)] flex justify-start">
-          <button
-            type="button"
-            id="bottomBackToListBtn"
-            class="btn-primary px-5 py-2.5 text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center gap-1.5"
-          >
-            <span aria-hidden="true">←</span>
-            <span>料理候補に戻る</span>
-          </button>
-        </div>
-      </section>
+      </div>
     </div>
-  </main>
+  </div>
 
-  <!-- =====================================================================
-       データ定義（165食材・9分類 / 145料理・作り方 / 5枠ランダム広告）＆ロジック
-  ===================================================================== -->
   <script>
-    /**
-     * HTML内に埋め込む5つの広告データ（URL・画像URL・タイトル・説明文・提供元）
-     * ※imageUrl に画像URLを設定するとバナー画像を表示し、未設定や読込失敗時はアイコンカードへ自動切替
-     */
-    const EMBEDDED_ADS = [
-      {
-        url: 'https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
-        embedHtml: '<table border="0" cellpadding="0" cellspacing="0"><tr><td><div style="border:1px solid #95A5A6;border-radius:.75rem;background-color:#FFFFFF;width:504px;margin:0px;padding:5px;text-align:center;overflow:hidden;"><table><tr><td style="width:240px"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hgb/5a94d347.7b61a466.5a94d348.5bb67f57/?me_id=1346621&item_id=10001805&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Feunicedress%2Fcabinet%2Fitem8%2Feuni-46r2.jpg%3F_ex%3D240x240&s=240x240&t=picttext" border="0" style="margin:2px" alt="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]" title="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]"></a></td><td style="vertical-align:top;width:248px;display: block;"><p style="font-size:12px;line-height:1.4em;text-align:left;margin:0px;padding:2px 6px;word-wrap:break-word"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;">【先着クーポンで1,480円】キッチンはさみ キッチンバサミ ハサミ オールステンレス 化粧箱付き 軽量 食洗器対応 料理 アウトドア キャンプ ギフト 母の日 便利 キッチングッズ 台所</a><br><span >価格：3,480円（税込、送料無料)</span> <span style="color:#BBB">(2026/12/8時点)</span></p><div style="margin:10px;"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://static.affiliate.rakuten.co.jp/makelink/rl.svg" style="float:left;max-height:27px;width:auto;margin-top:0" ></a><a href="https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F%3Fscid%3Daf_pc_bbtn&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ==" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><div style="float:right;width:41%;height:27px;background-color:#bf0000;color:#fff!important;font-size:12px;font-weight:500;line-height:27px;margin-left:1px;padding: 0 12px;border-radius:16px;cursor:pointer;text-align:center;"> 楽天で購入 </div></a></div></td></tr></table></div><br><p style="color:#000000;font-size:12px;line-height:1.4em;margin:5px;word-wrap:break-word"></p></td></tr></table>',
-        imageUrl: '',
-        title: '【先着クーポンで1,480円】オールステンレス キッチンはさみ',
-        description: '料理やアウトドアに便利な軽量・食洗器対応キッチンバサミ。',
-        sponsor: '楽天市場',
-        icon: '✂️',
-      },
-      {
-        url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
-        embedHtml: '<table border="0" cellpadding="0" cellspacing="0"><tr><td><div style="border:1px solid #95A5A6;border-radius:.75rem;background-color:#FFFFFF;width:504px;margin:0px;padding:5px;text-align:center;overflow:hidden;"><table><tr><td style="width:240px"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hgb/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/?me_id=1419846&item_id=10000201&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fkiroran%2Fcabinet%2F13890756%2F5cf-1.jpg%3F_ex%3D240x240&s=240x240&t=picttext" border="0" style="margin:2px" alt="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]" title="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]"></a></td><td style="vertical-align:top;width:248px;display: block;"><p style="font-size:12px;line-height:1.4em;text-align:left;margin:0px;padding:2px 6px;word-wrap:break-word"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;">【楽天スーパーセール開催中】ポイント最大5倍＋10%OFFクーポン！『FULNG キッチン排水口用 』シンク 排水口 ゴミ受け ステンレス キッチン 排水口 排水溝 水切りネットホルダー ​口径14.5cm対応 お手入れ簡単 流し用 水回り 台所 隠し式ゴミ 送料無料 [実用新案出願済み]</a><br><span >価格：1,560円～（税込、送料無料)</span> <span style="color:#BBB">(2026/12/9時点)</span></p><div style="margin:10px;"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://static.affiliate.rakuten.co.jp/makelink/rl.svg" style="float:left;max-height:27px;width:auto;margin-top:0" ></a><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F%3Fscid%3Daf_pc_bbtn&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ==" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><div style="float:right;width:41%;height:27px;background-color:#bf0000;color:#fff!important;font-size:12px;font-weight:500;line-height:27px;margin-left:1px;padding: 0 12px;border-radius:16px;cursor:pointer;text-align:center;"> 楽天で購入 </div></a></div></td></tr></table></div><br><p style="color:#000000;font-size:12px;line-height:1.4em;margin:5px;word-wrap:break-word"></p></td></tr></table>',
-        imageUrl: '',
-        title: '『FULNG キッチン排水口用 』シンク 排水口 ゴミ受け ステンレス',
-        description: '口径14.5cm対応でお手入れしやすいキッチン排水口ゴミ受け。',
-        sponsor: '楽天市場',
-        icon: ' sink',
-      },
-      {
-        url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
-        embedHtml: '<table border="0" cellpadding="0" cellspacing="0"><tr><td><div style="border:1px solid #95A5A6;border-radius:.75rem;background-color:#FFFFFF;width:504px;margin:0px;padding:5px;text-align:center;overflow:hidden;"><table><tr><td style="width:240px"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hgb/5a9a7123.dc018a8e.5a9a7124.96630d57/?me_id=1438071&item_id=10000120&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fshinra-life%2Fcabinet%2F202606002r1%2Fmain-test3.jpg%3F_ex%3D240x240&s=240x240&t=picttext" border="0" style="margin:2px" alt="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]" title="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]"></a></td><td style="vertical-align:top;width:248px;display: block;"><p style="font-size:12px;line-height:1.4em;text-align:left;margin:0px;padding:2px 6px;word-wrap:break-word"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;">＼楽天1位受賞／スーパーSALE限定【30%OFFクーポン＆P10倍で実質1,878円】オイルスプレー 片手でシュッ 円形ミスト 霧吹き 料理用 オイルスプレーボトル オリーブオイル ホウケイ酸ガラス 液だれしない ノンフライヤー フライパン オーブン 食洗機対応 TITIROBA</a><br><span >価格：2,980円～（税込、送料別)</span> <span style="color:#BBB">(2026/12/9時点)</span></p><div style="margin:10px;"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://static.affiliate.rakuten.co.jp/makelink/rl.svg" style="float:left;max-height:27px;width:auto;margin-top:0" ></a><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F%3Fscid%3Daf_pc_bbtn&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ==" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><div style="float:right;width:41%;height:27px;background-color:#bf0000;color:#fff!important;font-size:12px;font-weight:500;line-height:27px;margin-left:1px;padding: 0 12px;border-radius:16px;cursor:pointer;text-align:center;"> 楽天で購入 </div></a></div></td></tr></table></div><br><p style="color:#000000;font-size:12px;line-height:1.4em;margin:5px;word-wrap:break-word"></p></td></tr></table>',
-        imageUrl: '',
-        title: 'オイルスプレー 片手でシュッ 円形ミスト 霧吹き 料理用 TITIROBA',
-        description: '液だれしにくくノンフライヤーやフライパン調理にも便利なオイルスプレー。',
-        sponsor: '楽天市場',
-        icon: '🫗',
-      },
-      {
-        url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
-        embedHtml: '<table border="0" cellpadding="0" cellspacing="0"><tr><td><div style="border:1px solid #95A5A6;border-radius:.75rem;background-color:#FFFFFF;width:504px;margin:0px;padding:5px;text-align:center;overflow:hidden;"><table><tr><td style="width:240px"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hgb/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/?me_id=1279405&item_id=12726668&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fstylife%2Fcabinet%2Fitem%2F957%2Fbk3957-01_1.jpg%3F_ex%3D240x240&s=240x240&t=picttext" border="0" style="margin:2px" alt="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]" title="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]"></a></td><td style="vertical-align:top;width:248px;display: block;"><p style="font-size:12px;line-height:1.4em;text-align:left;margin:0px;padding:2px 6px;word-wrap:break-word"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;">LAKOLE マットリムボウル ラコレ 食器・調理器具・キッチン用品 食器・皿 イエロー ホワイト ブラック ピンク ブルー グレー グリーン</a><br><span >価格：440円（税込、送料別)</span> <span style="color:#BBB">(2026/12/9時点)</span></p><div style="margin:10px;"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://static.affiliate.rakuten.co.jp/makelink/rl.svg" style="float:left;max-height:27px;width:auto;margin-top:0" ></a><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F%3Fscid%3Daf_pc_bbtn&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ==" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><div style="float:right;width:41%;height:27px;background-color:#bf0000;color:#fff!important;font-size:12px;font-weight:500;line-height:27px;margin-left:1px;padding: 0 12px;border-radius:16px;cursor:pointer;text-align:center;"> 楽天で購入 </div></a></div></td></tr></table></div><br><p style="color:#000000;font-size:12px;line-height:1.4em;margin:5px;word-wrap:break-word"></p></td></tr></table>',
-        imageUrl: '',
-        title: 'LAKOLE マットリムボウル ラコレ 食器・調理器具・キッチン用品',
-        description: 'カラーバリエーション豊富なマットリムボウル。',
-        sponsor: '楽天市場',
-        icon: '🥣',
-      },
-      {
-        url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
-        embedHtml: '<table border="0" cellpadding="0" cellspacing="0"><tr><td><div style="border:1px solid #95A5A6;border-radius:.75rem;background-color:#FFFFFF;width:504px;margin:0px;padding:5px;text-align:center;overflow:hidden;"><table><tr><td style="width:240px"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://hbb.afl.rakuten.co.jp/hgb/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/?me_id=1351386&item_id=10004529&pc=https%3A%2F%2Fthumbnail.image.rakuten.co.jp%2F%400_mall%2Fashop%2Fcabinet%2Fsg1%2Fsg165-aaa.jpg%3F_ex%3D240x240&s=240x240&t=picttext" border="0" style="margin:2px" alt="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]" title="[商品価格に関しましては、リンクが作成された時点と現時点で情報が変更されている場合がございます。]"></a></td><td style="vertical-align:top;width:248px;display: block;"><p style="font-size:12px;line-height:1.4em;text-align:left;margin:0px;padding:2px 6px;word-wrap:break-word"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;">【90%限定クーポン4日20時〜】★ランキング1位★【TVで話題！有名雑誌紹介】解凍プレート ヒルナンデス 家事ヤロウ 急速解凍プレート 正規品 最新版 最速 急速解凍 解凍板 皿 業務用 自然解凍 スピード 肉 魚 貝 自然プレート 冷凍食品 時短 エコ</a><br><span >価格：980円～（税込、送料無料)</span> <span style="color:#BBB">(2026/12/9時点)</span></p><div style="margin:10px;"><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><img src="https://static.affiliate.rakuten.co.jp/makelink/rl.svg" style="float:left;max-height:27px;width:auto;margin-top:0" ></a><a href="https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F%3Fscid%3Daf_pc_bbtn&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ==" target="_blank" rel="nofollow sponsored noopener" style="word-wrap:break-word;"><div style="float:right;width:41%;height:27px;background-color:#bf0000;color:#fff!important;font-size:12px;font-weight:500;line-height:27px;margin-left:1px;padding: 0 12px;border-radius:16px;cursor:pointer;text-align:center;"> 楽天で購入 </div></a></div></td></tr></table></div><br><p style="color:#000000;font-size:12px;line-height:1.4em;margin:5px;word-wrap:break-word"></p></td></tr></table>',
-        imageUrl: '',
-        title: '急速解凍プレート 肉 魚 貝 冷凍食品 時短',
-        description: '肉や魚・冷凍食品の解凍時間を短縮できる急速解凍プレート。',
-        sponsor: '楽天市場',
-        icon: '🧊',
-      },
-    ];
-
-    /**
-     * 9つの食材カテゴリ（「すべて」タブなし・先頭カテゴリが初期選択）
-     */
-    const INGREDIENT_CATEGORIES = [
-      '肉',
-      '野菜',
-      '魚介',
-      '卵・豆腐・大豆',
-      '穀物・麺',
-      '乾物・海藻',
-      '乳製品',
-      '加工食品',
-      '調味料',
-    ];
-
-    /**
-     * 調味料名称セット（isSeasoning判定補助用）
-     */
-    const SEASONING_NAMES = new Set([
-      '醤油',
-      'みりん',
-      '料理酒',
-      '砂糖',
-      '塩',
-      '黒こしょう',
-      '白こしょう',
-      'サラダ油',
-      'ごま油',
-      'オリーブオイル',
-      'バター',
-      '味噌',
-      '白味噌',
-      '赤味噌',
-      'だしの素',
-      '鶏ガラスープの素',
-      'コンソメ',
-      'めんつゆ',
-      'ポン酢',
-      '酢',
-      '米酢',
-      '白ワインビネガー',
-      'マヨネーズ',
-      'ケチャップ',
-      'ウスターソース',
-      '中濃ソース',
-      'オイスターソース',
-      '豆板醤',
-      '甜麺醤',
-      'ラー油',
-      'マスタード',
-      'カレー粉',
-      'クミン',
-      'タイム',
-      'ローズマリー',
-      'パセリ',
-      'ローリエ',
-      '白すりごま',
-      '黒ごま',
-      '七味唐辛子',
-      '一味唐辛子',
-      'わさび',
-      '柚子胡椒',
-      'レモン汁',
-    ]);
-
-    /**
-     * 1. 食材マスタ（全165品・9分類）
-     */
-    const INGREDIENTS = [
-      // 肉（18品）
-      { name: '鶏もも肉', category: '肉' },
-      { name: '鶏むね肉', category: '肉' },
-      { name: '鶏ささみ', category: '肉' },
-      { name: '鶏ひき肉', category: '肉' },
-      { name: '手羽元', category: '肉' },
-      { name: '手羽先', category: '肉' },
-      { name: '豚バラ肉', category: '肉' },
-      { name: '豚ロース切り身', category: '肉' },
-      { name: '豚こま切れ肉', category: '肉' },
-      { name: '豚ヒレ肉', category: '肉' },
-      { name: '豚ひき肉', category: '肉' },
-      { name: '合いびき肉', category: '肉' },
-      { name: '牛バラ肉', category: '肉' },
-      { name: '牛もも肉', category: '肉' },
-      { name: '牛肉切り落とし', category: '肉' },
-      { name: '牛すじ', category: '肉' },
-      { name: '合鴨ロース', category: '肉' },
-      { name: 'ラムチョップ', category: '肉' },
-
-      // 野菜（32品）
-      { name: '玉ねぎ', category: '野菜' },
-      { name: '長ねぎ', category: '野菜' },
-      { name: '万能ねぎ', category: '野菜' },
-      { name: 'にんじん', category: '野菜' },
-      { name: 'じゃがいも', category: '野菜' },
-      { name: 'さつまいも', category: '野菜' },
-      { name: '里芋', category: '野菜' },
-      { name: '大根', category: '野菜' },
-      { name: 'キャベツ', category: '野菜' },
-      { name: '白菜', category: '野菜' },
-      { name: 'ほうれん草', category: '野菜' },
-      { name: '小松菜', category: '野菜' },
-      { name: 'チンゲン菜', category: '野菜' },
-      { name: 'ブロッコリー', category: '野菜' },
-      { name: 'カリフラワー', category: '野菜' },
-      { name: 'ピーマン', category: '野菜' },
-      { name: 'パプリカ', category: '野菜' },
-      { name: 'なす', category: '野菜' },
-      { name: 'トマト', category: '野菜' },
-      { name: 'ミニトマト', category: '野菜' },
-      { name: 'きゅうり', category: '野菜' },
-      { name: 'レタス', category: '野菜' },
-      { name: 'アボカド', category: '野菜' },
-      { name: 'セロリ', category: '野菜' },
-      { name: 'アスパラガス', category: '野菜' },
-      { name: 'ズッキーニ', category: '野菜' },
-      { name: 'もやし', category: '野菜' },
-      { name: 'ニラ', category: '野菜' },
-      { name: 'しめじ', category: '野菜' },
-      { name: 'えのき', category: '野菜' },
-      { name: 'まいたけ', category: '野菜' },
-      { name: 'エリンギ', category: '野菜' },
-
-      // 魚介（18品）
-      { name: '鮭切り身', category: '魚介' },
-      { name: 'さば切り身', category: '魚介' },
-      { name: 'ぶり切り身', category: '魚介' },
-      { name: 'たら切り身', category: '魚介' },
-      { name: 'あじ切り身', category: '魚介' },
-      { name: 'いわし', category: '魚介' },
-      { name: 'まぐろ刺身', category: '魚介' },
-      { name: 'サーモン刺身', category: '魚介' },
-      { name: 'かつおたたき', category: '魚介' },
-      { name: 'たい切り身', category: '魚介' },
-      { name: 'むきえび', category: '魚介' },
-      { name: '殻付きえび', category: '魚介' },
-      { name: 'いか', category: '魚介' },
-      { name: 'たこゆで足', category: '魚介' },
-      { name: 'ほたて貝柱', category: '魚介' },
-      { name: 'あさり', category: '魚介' },
-      { name: 'しらす干し', category: '魚介' },
-      { name: '明太子', category: '魚介' },
-
-      // 卵・豆腐・大豆（12品）
-      { name: '卵', category: '卵・豆腐・大豆' },
-      { name: 'うずらの卵', category: '卵・豆腐・大豆' },
-      { name: '木綿豆腐', category: '卵・豆腐・大豆' },
-      { name: '絹ごし豆腐', category: '卵・豆腐・大豆' },
-      { name: '厚揚げ', category: '卵・豆腐・大豆' },
-      { name: '油揚げ', category: '卵・豆腐・大豆' },
-      { name: 'がんもどき', category: '卵・豆腐・大豆' },
-      { name: '納豆', category: '卵・豆腐・大豆' },
-      { name: '枝豆', category: '卵・豆腐・大豆' },
-      { name: '大豆水煮', category: '卵・豆腐・大豆' },
-      { name: 'ひよこ豆水煮', category: '卵・豆腐・大豆' },
-      { name: '豆乳', category: '卵・豆腐・大豆' },
-
-      // 穀物・麺（16品）
-      { name: 'ごはん', category: '穀物・麺' },
-      { name: '玄米ごはん', category: '穀物・麺' },
-      { name: 'もち', category: '穀物・麺' },
-      { name: '食パン', category: '穀物・麺' },
-      { name: 'フランスパン', category: '穀物・麺' },
-      { name: 'うどん', category: '穀物・麺' },
-      { name: '冷凍うどん', category: '穀物・麺' },
-      { name: 'そば', category: '穀物・麺' },
-      { name: 'そうめん', category: '穀物・麺' },
-      { name: '中華麺', category: '穀物・麺' },
-      { name: '春雨', category: '穀物・麺' },
-      { name: 'スパゲッティ', category: '穀物・麺' },
-      { name: 'ペンネ', category: '穀物・麺' },
-      { name: 'マカロニ', category: '穀物・麺' },
-      { name: '餃子の皮', category: '穀物・麺' },
-      { name: 'ワンタンの皮', category: '穀物・麺' },
-
-      // 乾物・海藻（12品）
-      { name: 'カットわかめ', category: '乾物・海藻' },
-      { name: '乾燥ひじき', category: '乾物・海藻' },
-      { name: '焼きのり', category: '乾物・海藻' },
-      { name: '韓国のり', category: '乾物・海藻' },
-      { name: 'とろろ昆布', category: '乾物・海藻' },
-      { name: 'だし昆布', category: '乾物・海藻' },
-      { name: 'かつお節', category: '乾物・海藻' },
-      { name: '干ししいたけ', category: '乾物・海藻' },
-      { name: '切り干し大根', category: '乾物・海藻' },
-      { name: '高野豆腐', category: '乾物・海藻' },
-      { name: '桜えび', category: '乾物・海藻' },
-      { name: 'フライドオニオン', category: '乾物・海藻' },
-
-      // 乳製品（9品）
-      { name: '牛乳', category: '乳製品' },
-      { name: '生クリーム', category: '乳製品' },
-      { name: 'とろけるチーズ', category: '乳製品' },
-      { name: '粉チーズ', category: '乳製品' },
-      { name: 'カマンベールチーズ', category: '乳製品' },
-      { name: 'クリームチーズ', category: '乳製品' },
-      { name: 'モッツァレラチーズ', category: '乳製品' },
-      { name: '無塩バター', category: '乳製品' },
-      { name: 'プレーンヨーグルト', category: '乳製品' },
-
-      // 加工食品（12品）
-      { name: 'ベーコン', category: '加工食品' },
-      { name: 'ウインナー', category: '加工食品' },
-      { name: 'ハム', category: '加工食品' },
-      { name: 'ツナ缶', category: '加工食品' },
-      { name: 'さば水煮缶', category: '加工食品' },
-      { name: 'コーン缶', category: '加工食品' },
-      { name: 'ホールトマト缶', category: '加工食品' },
-      { name: 'ちくわ', category: '加工食品' },
-      { name: 'かまぼこ', category: '加工食品' },
-      { name: '魚肉ソーセージ', category: '加工食品' },
-      { name: '梅干し', category: '加工食品' },
-      { name: 'キムチ', category: '加工食品' },
-
-      // 調味料（44品）
-      { name: '醤油', category: '調味料' },
-      { name: 'みりん', category: '調味料' },
-      { name: '料理酒', category: '調味料' },
-      { name: '砂糖', category: '調味料' },
-      { name: '塩', category: '調味料' },
-      { name: '黒こしょう', category: '調味料' },
-      { name: '白こしょう', category: '調味料' },
-      { name: 'サラダ油', category: '調味料' },
-      { name: 'ごま油', category: '調味料' },
-      { name: 'オリーブオイル', category: '調味料' },
-      { name: 'バター', category: '調味料' },
-      { name: '味噌', category: '調味料' },
-      { name: '白味噌', category: '調味料' },
-      { name: '赤味噌', category: '調味料' },
-      { name: 'だしの素', category: '調味料' },
-      { name: '鶏ガラスープの素', category: '調味料' },
-      { name: 'コンソメ', category: '調味料' },
-      { name: 'めんつゆ', category: '調味料' },
-      { name: 'ポン酢', category: '調味料' },
-      { name: '酢', category: '調味料' },
-      { name: '米酢', category: '調味料' },
-      { name: '白ワインビネガー', category: '調味料' },
-      { name: 'マヨネーズ', category: '調味料' },
-      { name: 'ケチャップ', category: '調味料' },
-      { name: 'ウスターソース', category: '調味料' },
-      { name: '中濃ソース', category: '調味料' },
-      { name: 'オイスターソース', category: '調味料' },
-      { name: '豆板醤', category: '調味料' },
-      { name: '甜麺醤', category: '調味料' },
-      { name: 'ラー油', category: '調味料' },
-      { name: 'マスタード', category: '調味料' },
-      { name: 'カレー粉', category: '調味料' },
-      { name: 'クミン', category: '調味料' },
-      { name: 'タイム', category: '調味料' },
-      { name: 'ローズマリー', category: '調味料' },
-      { name: 'パセリ', category: '調味料' },
-      { name: 'ローリエ', category: '調味料' },
-      { name: '白すりごま', category: '調味料' },
-      { name: '黒ごま', category: '調味料' },
-      { name: '七味唐辛子', category: '調味料' },
-      { name: '一味唐辛子', category: '調味料' },
-      { name: 'わさび', category: '調味料' },
-      { name: '柚子胡椒', category: '調味料' },
-      { name: 'レモン汁', category: '調味料' },
-    ];
-
-    /**
-     * 料理データ向けの簡潔な作り方手順を生成するヘルパー
-     */
-    function buildDefaultSteps(dish) {
-      const nonSeasoning = (dish.ingredients || [])
-        .filter((i) => !SEASONING_NAMES.has(i.name) && i.isSeasoning !== true)
-        .map((i) => i.name);
-      const seasonings = (dish.ingredients || [])
-        .filter((i) => SEASONING_NAMES.has(i.name) || i.isSeasoning === true)
-        .map((i) => `${i.name}（${i.amount}）`);
-
-      const mainText = nonSeasoning.length > 0 ? nonSeasoning.join('・') : '材料';
-      const condText = seasonings.length > 0 ? seasonings.join('、') : 'お好みの調味料';
-
-      if (dish.isSideOrSnack || dish.category === 'おつまみ' || dish.category === '副菜') {
-        return [
-          `${mainText}を食べやすい大きさ（またはそのまま使える状態）に整えます。`,
-          `耐熱容器やボウル・フライパンでサッと加熱または和えます。`,
-          `${condText}で味を整え、器に盛って完成です（目安：${dish.prepTime || '5分'}）。`,
-        ];
-      }
-
-      return [
-        `${mainText}を1人分用に食べやすい大きさへ切ります。`,
-        `フライパンや鍋に油またはだし・水を準備し、火の通りにくい食材から加熱します。`,
-        `${condText}を加えて全体を絡め、火が通ったら器に盛り付けて完成です（目安：${dish.prepTime || '12分'}）。`,
+    (function () {
+      var ADS = [
+        {
+          url: 'https://hb.afl.rakuten.co.jp/ichiba/5a94d347.7b61a466.5a94d348.5bb67f57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Feunicedress%2Feuni-46%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
+          img: 'https://thumbnail.image.rakuten.co.jp/@0_mall/eunicedress/cabinet/item8/euni-46r2.jpg?_ex=240x240',
+          title: '【先着クーポンで1,480円】オールステンレス キッチンはさみ',
+          desc: '料理やアウトドアに便利な軽量・食洗器対応キッチンバサミ。',
+          sponsor: '楽天市場',
+          icon: '✂️'
+        },
+        {
+          url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a6a8e.77ccf7ec.5a9a6a8f.4310f722/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fkiroran%2Fdl-cf%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
+          img: 'https://thumbnail.image.rakuten.co.jp/@0_mall/kiroran/cabinet/13890756/5cf-1.jpg?_ex=240x240',
+          title: '『FULNG キッチン排水口用 』シンク 排水口 ゴミ受け ステンレス',
+          desc: '口径14.5cm対応でお手入れしやすいキッチン排水口ゴミ受け。',
+          sponsor: '楽天市場',
+          icon: '🚿'
+        },
+        {
+          url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a7123.dc018a8e.5a9a7124.96630d57/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fshinra-life%2F202606002r1%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
+          img: 'https://thumbnail.image.rakuten.co.jp/@0_mall/shinra-life/cabinet/202606002r1/main-test3.jpg?_ex=240x240',
+          title: 'オイルスプレー 片手でシュッ 円形ミスト 霧吹き 料理用 TITIROBA',
+          desc: '液だれしにくくノンフライヤーやフライパン調理にも便利なオイルスプレー。',
+          sponsor: '楽天市場',
+          icon: '🫗'
+        },
+        {
+          url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a7b9f.1f8c4b28.5a9a7ba0.9da2f379/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fstylife%2Fbk3957%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
+          img: 'https://thumbnail.image.rakuten.co.jp/@0_mall/stylife/cabinet/item/957/bk3957-01_1.jpg?_ex=240x240',
+          title: 'LAKOLE マットリムボウル ラコレ 食器・調理器具・キッチン用品',
+          desc: 'カラーバリエーション豊富なマットリムボウル。',
+          sponsor: '楽天市場',
+          icon: '🥣'
+        },
+        {
+          url: 'https://hb.afl.rakuten.co.jp/ichiba/5a9a89c3.ad3fc6a9.5a9a89c4.d93c340b/_RTLink164182?pc=https%3A%2F%2Fitem.rakuten.co.jp%2Fashop%2Fsg165%2F&link_type=picttext&ut=eyJwYWdlIjoiaXRlbSIsInR5cGUiOiJwaWN0dGV4dCIsInNpemUiOiIyNDB4MjQwIiwibmFtIjoxLCJuYW1wIjoicmlnaHQiLCJjb20iOjEsImNvbXAiOiJkb3duIiwicHJpY2UiOjEsImJvciI6MSwiY29sIjoxLCJiYnRuIjoxLCJwcm9kIjowLCJhbXAiOmZhbHNlfQ%3D%3D',
+          img: 'https://thumbnail.image.rakuten.co.jp/@0_mall/ashop/cabinet/sg1/sg165-aaa.jpg?_ex=240x240',
+          title: '急速解凍プレート 肉 魚 貝 冷凍食品 時短',
+          desc: '肉や魚・冷凍食品の解凍時間を短縮できる急速解凍プレート。',
+          sponsor: '楽天市場',
+          icon: '🧊'
+        }
       ];
-    }
 
-    /**
-     * 2. 料理データ（全145品・1人分材料＆作り方手順付き）
-     */
-    const RAW_DISHES = [
-      {
-        id: 'wa-01',
-        name: '鶏もも肉の照り焼き',
-        category: '和食',
-        genre: '主菜',
-        isSideOrSnack: false,
-        prepTime: '15分',
-        servings: '1人分',
-        ingredients: [
-          { name: '鶏もも肉', amount: '180g', isSeasoning: false },
-          { name: '醤油', amount: '大さじ1', isSeasoning: true },
-          { name: 'みりん', amount: '大さじ1', isSeasoning: true },
-          { name: '料理酒', amount: '大さじ1', isSeasoning: true },
-          { name: '砂糖', amount: '小さじ1', isSeasoning: true },
-        ],
-        steps: [
-          '鶏もも肉は余分な脂を除き、一口大に切って軽く塩・こしょうを振ります。',
-          'フライパンを中火で熱し、皮目を下にして焼き色がつくまで焼いたら裏返して火を通します。',
-          '余分な油を拭き取り、合わせた醤油・みりん・料理酒・砂糖を加えて照りが出るまで絡めます。',
-        ],
-      },
-      {
-        id: 'sn-01',
-        name: '冷奴（ねぎ＆醤油・1人分）',
-        category: 'おつまみ',
-        genre: 'おつまみ・副菜',
-        isSideOrSnack: true,
-        prepTime: '3分',
-        servings: '1人分',
-        ingredients: [
-          { name: '絹ごし豆腐', amount: '1/2丁（150g）', isSeasoning: false },
-          { name: '万能ねぎ', amount: '適量', isSeasoning: false },
-          { name: '醤油', amount: '小さじ1.5', isSeasoning: true },
-        ],
-        steps: [
-          '絹ごし豆腐を器に盛り、小口切りの万能ねぎをのせます。',
-          '醤油をかけていただきます。',
-        ],
-      },
-    ];
+      var CATEGORIES = ['肉', '野菜', '魚介', '卵・豆腐・大豆', '穀物・麺', '乾物・海藻', '乳製品', '加工食品', '調味料'];
 
-    const DISHES = RAW_DISHES.map((d) => ({
-      ...d,
-      steps: Array.isArray(d.steps) && d.steps.length > 0 ? d.steps : buildDefaultSteps(d),
-    }));
-
-    const STORAGE_KEYS = {
-      SELECTED_INGREDIENTS: 'recipe_app_165_145_steps_v1',
-    };
-
-    const INGREDIENT_CATEGORY_MAP = new Map(
-      INGREDIENTS.map((item) => [item.name, item.category])
-    );
-    const VALID_INGREDIENT_NAMES = new Set(INGREDIENTS.map((i) => i.name));
-
-    const state = {
-      currentView: 'list',
-      selectedCategory: INGREDIENT_CATEGORIES[0],
-      selectedIngredients: new Set(),
-      filterMode: 'all',
-      selectedDishId: DISHES[0]?.id ?? null,
-      stepsVisible: false,
-      currentAdIndex: 0,
-    };
-
-    const els = {
-      headerSubtitle: document.getElementById('headerSubtitle'),
-      headerBackBtn: document.getElementById('headerBackBtn'),
-      noticeBanner: document.getElementById('noticeBanner'),
-      noticeBannerText: document.getElementById('noticeBannerText'),
-      closeNoticeBtn: document.getElementById('closeNoticeBtn'),
-      listView: document.getElementById('listView'),
-      detailView: document.getElementById('detailView'),
-      backToListBtn: document.getElementById('backToListBtn'),
-      bottomBackToListBtn: document.getElementById('bottomBackToListBtn'),
-      categoryTabs: document.getElementById('categoryTabs'),
-      ingredientChecklist: document.getElementById('ingredientChecklist'),
-      selectedCountBadge: document.getElementById('selectedCountBadge'),
-      clearAllBtn: document.getElementById('clearAllBtn'),
-      dishList: document.getElementById('dishList'),
-      dishCountText: document.getElementById('dishCountText'),
-      dishDetailContainer: document.getElementById('dishDetailContainer'),
-      toggleStepsBtn: document.getElementById('toggleStepsBtn'),
-      toggleStepsLabel: document.getElementById('toggleStepsLabel'),
-      cookingStepsPanel: document.getElementById('cookingStepsPanel'),
-      cookingStepsList: document.getElementById('cookingStepsList'),
-      filterButtons: document.querySelectorAll('.filter-btn'),
-      randomDishBtn: document.getElementById('randomDishBtn'),
-
-      currentAdCardLink: document.getElementById('currentAdCardLink'),
-      currentAdEmbedContainer: document.getElementById('currentAdEmbedContainer'),
-      currentAdImage: document.getElementById('currentAdImage'),
-      currentAdFallbackVisual: document.getElementById('currentAdFallbackVisual'),
-      currentAdIcon: document.getElementById('currentAdIcon'),
-      currentAdBadgeText: document.getElementById('currentAdBadgeText'),
-      currentAdTag: document.getElementById('currentAdTag'),
-      currentAdSponsor: document.getElementById('currentAdSponsor'),
-      currentAdTitle: document.getElementById('currentAdTitle'),
-      currentAdDesc: document.getElementById('currentAdDesc'),
-
-    };
-
-    function showNotice(message) {
-      if (!els.noticeBanner || !els.noticeBannerText) return;
-      els.noticeBannerText.textContent = String(message || '');
-      els.noticeBanner.classList.remove('hidden');
-    }
-
-    function hideNotice() {
-      if (!els.noticeBanner) return;
-      els.noticeBanner.classList.add('hidden');
-    }
-
-    function isSeasoningItem(ingredient) {
-      if (!ingredient || typeof ingredient !== 'object') return false;
-      if (ingredient.isSeasoning === true) return true;
-      if (INGREDIENT_CATEGORY_MAP.get(ingredient.name) === '調味料') return true;
-      return SEASONING_NAMES.has(ingredient.name);
-    }
-
-    function setStepsVisibility(visible, resetToHidden = false) {
-      state.stepsVisible = resetToHidden ? false : Boolean(visible);
-
-      if (els.cookingStepsPanel) {
-        if (state.stepsVisible) {
-          els.cookingStepsPanel.classList.remove('hidden');
-        } else {
-          els.cookingStepsPanel.classList.add('hidden');
-        }
-      }
-      if (els.toggleStepsBtn) {
-        els.toggleStepsBtn.setAttribute('aria-expanded', String(state.stepsVisible));
-      }
-      if (els.toggleStepsLabel) {
-        els.toggleStepsLabel.textContent = state.stepsVisible ? '作り方を隠す' : '作り方を見る';
-      }
-    }
-
-    function switchView(viewName, options = {}) {
-      const { rerollAd = false } = options;
-      state.currentView = viewName === 'detail' ? 'detail' : 'list';
-
-      setStepsVisibility(false, true);
-
-      if (state.currentView === 'detail') {
-        els.listView?.classList.add('hidden');
-        els.detailView?.classList.remove('hidden');
-        els.headerBackBtn?.classList.remove('hidden');
-        if (els.headerSubtitle) {
-          els.headerSubtitle.textContent = '1人分の材料と作り方・おすすめ情報（戻るボタンで一覧へ戻れます）';
-        }
-        renderDishDetail();
-        if (rerollAd) {
-          selectRandomAd(state.currentAdIndex);
-        }
-      } else {
-        els.detailView?.classList.add('hidden');
-        els.listView?.classList.remove('hidden');
-        els.headerBackBtn?.classList.add('hidden');
-        if (els.headerSubtitle) {
-          els.headerSubtitle.textContent =
-            '9分類のタブから家にある食材をチェックすると、作れる料理候補と1人分の材料が表示されます';
-        }
-        renderChecklist();
-        renderDishes();
-      }
-
-      try {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } catch (_) {
-        try {
-          window.scrollTo(0, 0);
-        } catch (__) {}
-      }
-    }
-
-    function saveSelectedIngredients() {
-      try {
-        localStorage.setItem(
-          STORAGE_KEYS.SELECTED_INGREDIENTS,
-          JSON.stringify([...state.selectedIngredients])
-        );
-      } catch (err) {
-        console.warn('選択食材の保存に失敗しました:', err);
-      }
-    }
-
-    function loadSavedIngredients() {
-      state.selectedIngredients.clear();
-      try {
-        const raw = localStorage.getItem(STORAGE_KEYS.SELECTED_INGREDIENTS);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return;
-
-        for (const item of parsed) {
-          if (typeof item === 'string' && VALID_INGREDIENT_NAMES.has(item)) {
-            state.selectedIngredients.add(item);
-          }
-        }
-      } catch (err) {
-        console.warn('保存された食材の読み込みに失敗しました:', err);
-        state.selectedIngredients.clear();
-      }
-    }
-
-    /**
-     * 埋め込み5つの広告データからランダムに1つ選び、バナー/カードUIとして直接描画
-     */
-    function selectRandomAd(excludeIndex = null) {
-      if (!els.currentAdCardLink || !els.currentAdTitle) return;
-
-      const rawAds = Array.isArray(EMBEDDED_ADS) ? EMBEDDED_ADS : [];
-      const ads = rawAds
-        .map((item) => {
-          if (typeof item === 'string') {
-            return {
-              url: item.trim(),
-              embedHtml: '',
-              imageUrl: '',
-              title: 'おすすめ情報を見る',
-              description: '気になる情報をチェックできます。',
-              sponsor: '提携パートナー',
-              icon: '✨',
-            };
-          }
-          if (item && typeof item === 'object') {
-            return {
-              url: typeof item.url === 'string' ? item.url.trim() : '',
-              embedHtml: typeof item.embedHtml === 'string' ? item.embedHtml.trim() : '',
-              imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl.trim() : '',
-              title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'おすすめ情報を見る',
-              description: typeof item.description === 'string' ? item.description.trim() : '',
-              sponsor: typeof item.sponsor === 'string' ? item.sponsor.trim() : '',
-              icon: typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : '✨',
-            };
-          }
-          return null;
-        })
-        .filter((ad) => ad && (ad.url.length > 0 || ad.embedHtml.length > 0));
-
-      if (ads.length === 0) {
-        els.currentAdCardLink.classList.add('hidden');
-        if (els.currentAdEmbedContainer) {
-          els.currentAdEmbedContainer.innerHTML = '';
-          els.currentAdEmbedContainer.classList.add('hidden');
-        }
-        return;
-      }
-
-      let indices = ads.map((_, idx) => idx);
-      if (excludeIndex !== null && ads.length > 1) {
-        indices = indices.filter((idx) => idx !== excludeIndex);
-      }
-
-      const chosenIdx = indices[Math.floor(Math.random() * indices.length)];
-      state.currentAdIndex = chosenIdx;
-      const chosenAd = ads[chosenIdx];
-
-
-
-      if (chosenAd.embedHtml && els.currentAdEmbedContainer) {
-        els.currentAdCardLink.classList.add('hidden');
-        els.currentAdEmbedContainer.innerHTML = chosenAd.embedHtml;
-        els.currentAdEmbedContainer.classList.remove('hidden');
-        return;
-      }
-
-      if (els.currentAdEmbedContainer) {
-        els.currentAdEmbedContainer.innerHTML = '';
-        els.currentAdEmbedContainer.classList.add('hidden');
-      }
-      els.currentAdCardLink.classList.remove('hidden');
-
-      els.currentAdTitle.textContent = chosenAd.title;
-      if (els.currentAdDesc) {
-        els.currentAdDesc.textContent = chosenAd.description;
-      }
-      if (els.currentAdSponsor) {
-        els.currentAdSponsor.textContent = chosenAd.sponsor;
-      }
-      if (els.currentAdIcon) {
-        els.currentAdIcon.textContent = chosenAd.icon;
-      }
-
-      const safeHref = /^https?:\/\//i.test(chosenAd.url) ? chosenAd.url : '#';
-      els.currentAdCardLink.href = safeHref;
-      if (safeHref === '#') {
-        els.currentAdCardLink.classList.add('opacity-60', 'pointer-events-none');
-      } else {
-        els.currentAdCardLink.classList.remove('opacity-60', 'pointer-events-none');
-      }
-
-      const safeImgSrc = /^https?:\/\//i.test(chosenAd.imageUrl) ? chosenAd.imageUrl : '';
-      if (els.currentAdImage && els.currentAdFallbackVisual) {
-        if (safeImgSrc) {
-          els.currentAdImage.onload = () => {
-            els.currentAdImage.classList.remove('hidden');
-            els.currentAdFallbackVisual.classList.add('hidden');
-            els.currentAdFallbackVisual.classList.remove('flex');
-          };
-          els.currentAdImage.onerror = () => {
-            els.currentAdImage.classList.add('hidden');
-            els.currentAdFallbackVisual.classList.remove('hidden');
-            els.currentAdFallbackVisual.classList.add('flex');
-          };
-          els.currentAdImage.alt = chosenAd.title;
-          els.currentAdImage.src = safeImgSrc;
-        } else {
-          els.currentAdImage.removeAttribute('src');
-          els.currentAdImage.alt = '';
-          els.currentAdImage.classList.add('hidden');
-          els.currentAdFallbackVisual.classList.remove('hidden');
-          els.currentAdFallbackVisual.classList.add('flex');
-        }
-      }
-    }
-
-    function evaluateDish(dish) {
-      const safeIngredients = Array.isArray(dish.ingredients) ? dish.ingredients : [];
-      const targetIngredients = safeIngredients.filter((item) => !isSeasoningItem(item));
-      const totalCount = targetIngredients.length;
-      const matched = [];
-      const missing = [];
-
-      for (const item of targetIngredients) {
-        if (state.selectedIngredients.has(item.name)) {
-          matched.push(item);
-        } else {
-          missing.push(item);
-        }
-      }
-
-      const matchedCount = matched.length;
-      const missingCount = missing.length;
-      const matchRate = totalCount > 0 ? Math.round((matchedCount / totalCount) * 100) : 100;
-
-      let status = 'need_more';
-      let statusLabel = `あと${missingCount}品`;
-      let badgeClass = 'badge-need-more';
-
-      if (missingCount === 0) {
-        status = 'can_make';
-        statusLabel = '作れる';
-        badgeClass = 'badge-can-make';
-      } else if (missingCount <= 2) {
-        status = 'almost';
-        statusLabel = `あと${missingCount}品`;
-        badgeClass = 'badge-almost';
-      }
-
-      return {
-        dish,
-        matchedCount,
-        missingCount,
-        missing,
-        totalCount,
-        matchRate,
-        status,
-        statusLabel,
-        badgeClass,
+      var SEASONINGS = {
+        '醤油': 1, 'みりん': 1, '料理酒': 1, '砂糖': 1, '塩': 1, '黒こしょう': 1, '白こしょう': 1,
+        'サラダ油': 1, 'ごま油': 1, 'オリーブオイル': 1, 'バター': 1, '味噌': 1, '白味噌': 1, '赤味噌': 1,
+        'だしの素': 1, '鶏ガラスープの素': 1, 'コンソメ': 1, 'めんつゆ': 1, 'ポン酢': 1, '酢': 1,
+        '米酢': 1, '白ワインビネガー': 1, 'マヨネーズ': 1, 'ケチャップ': 1, 'ウスターソース': 1,
+        '中濃ソース': 1, 'オイスターソース': 1, '豆板醤': 1, '甜麺醤': 1, 'ラー油': 1, 'マスタード': 1,
+        'カレー粉': 1, 'クミン': 1, 'タイム': 1, 'ローズマリー': 1, 'パセリ': 1, 'ローリエ': 1,
+        '白すりごま': 1, '黒ごま': 1, '七味唐辛子': 1, '一味唐辛子': 1, 'わさび': 1, '柚子胡椒': 1, 'レモン汁': 1
       };
-    }
+      var INGREDIENTS = [
+        { name: '鶏もも肉', cat: '肉' },
+        { name: '鶏むね肉', cat: '肉' },
+        { name: '鶏ささみ', cat: '肉' },
+        { name: '鶏ひき肉', cat: '肉' },
+        { name: '手羽元', cat: '肉' },
+        { name: '手羽先', cat: '肉' },
+        { name: '豚バラ肉', cat: '肉' },
+        { name: '豚ロース切り身', cat: '肉' },
+        { name: '豚こま切れ肉', cat: '肉' },
+        { name: '豚ヒレ肉', cat: '肉' },
+        { name: '豚ひき肉', cat: '肉' },
+        { name: '合いびき肉', cat: '肉' },
+        { name: '牛バラ肉', cat: '肉' },
+        { name: '牛もも肉', cat: '肉' },
+        { name: '牛肉切り落とし', cat: '肉' },
+        { name: '牛すじ', cat: '肉' },
+        { name: '合鴨ロース', cat: '肉' },
+        { name: 'ラムチョップ', cat: '肉' },
+        { name: '玉ねぎ', cat: '野菜' },
+        { name: '長ねぎ', cat: '野菜' },
+        { name: '万能ねぎ', cat: '野菜' },
+        { name: 'にんじん', cat: '野菜' },
+        { name: 'じゃがいも', cat: '野菜' },
+        { name: 'さつまいも', cat: '野菜' },
+        { name: '里芋', cat: '野菜' },
+        { name: '大根', cat: '野菜' },
+        { name: 'キャベツ', cat: '野菜' },
+        { name: '白菜', cat: '野菜' },
+        { name: 'ほうれん草', cat: '野菜' },
+        { name: '小松菜', cat: '野菜' },
+        { name: 'チンゲン菜', cat: '野菜' },
+        { name: 'ブロッコリー', cat: '野菜' },
+        { name: 'カリフラワー', cat: '野菜' },
+        { name: 'ピーマン', cat: '野菜' },
+        { name: 'パプリカ', cat: '野菜' },
+        { name: 'なす', cat: '野菜' },
+        { name: 'トマト', cat: '野菜' },
+        { name: 'ミニトマト', cat: '野菜' },
+        { name: 'きゅうり', cat: '野菜' },
+        { name: 'レタス', cat: '野菜' },
+        { name: 'アボカド', cat: '野菜' },
+        { name: 'セロリ', cat: '野菜' },
+        { name: 'アスパラガス', cat: '野菜' },
+        { name: 'ズッキーニ', cat: '野菜' },
+        { name: 'もやし', cat: '野菜' },
+        { name: 'ニラ', cat: '野菜' },
+        { name: 'しめじ', cat: '野菜' },
+        { name: 'えのき', cat: '野菜' },
+        { name: 'まいたけ', cat: '野菜' },
+        { name: 'エリンギ', cat: '野菜' },
+        { name: '鮭切り身', cat: '魚介' },
+        { name: 'さば切り身', cat: '魚介' },
+        { name: 'ぶり切り身', cat: '魚介' },
+        { name: 'たら切り身', cat: '魚介' },
+        { name: 'あじ切り身', cat: '魚介' },
+        { name: 'いわし', cat: '魚介' },
+        { name: 'まぐろ刺身', cat: '魚介' },
+        { name: 'サーモン刺身', cat: '魚介' },
+        { name: 'かつおたたき', cat: '魚介' },
+        { name: 'たい切り身', cat: '魚介' },
+        { name: 'むきえび', cat: '魚介' },
+        { name: '殻付きえび', cat: '魚介' },
+        { name: 'いか', cat: '魚介' },
+        { name: 'たこゆで足', cat: '魚介' },
+        { name: 'ほたて貝柱', cat: '魚介' },
+        { name: 'あさり', cat: '魚介' },
+        { name: 'しらす干し', cat: '魚介' },
+        { name: '明太子', cat: '魚介' },
+        { name: '卵', cat: '卵・豆腐・大豆' },
+        { name: 'うずらの卵', cat: '卵・豆腐・大豆' },
+        { name: '木綿豆腐', cat: '卵・豆腐・大豆' },
+        { name: '絹ごし豆腐', cat: '卵・豆腐・大豆' },
+        { name: '厚揚げ', cat: '卵・豆腐・大豆' },
+        { name: '油揚げ', cat: '卵・豆腐・大豆' },
+        { name: 'がんもどき', cat: '卵・豆腐・大豆' },
+        { name: '納豆', cat: '卵・豆腐・大豆' },
+        { name: '枝豆', cat: '卵・豆腐・大豆' },
+        { name: '大豆水煮', cat: '卵・豆腐・大豆' },
+        { name: 'ひよこ豆水煮', cat: '卵・豆腐・大豆' },
+        { name: '豆乳', cat: '卵・豆腐・大豆' },
+        { name: 'ごはん', cat: '穀物・麺' },
+        { name: '玄米ごはん', cat: '穀物・麺' },
+        { name: 'もち', cat: '穀物・麺' },
+        { name: '食パン', cat: '穀物・麺' },
+        { name: 'フランスパン', cat: '穀物・麺' },
+        { name: 'うどん', cat: '穀物・麺' },
+        { name: '冷凍うどん', cat: '穀物・麺' },
+        { name: 'そば', cat: '穀物・麺' },
+        { name: 'そうめん', cat: '穀物・麺' },
+        { name: '中華麺', cat: '穀物・麺' },
+        { name: '春雨', cat: '穀物・麺' },
+        { name: 'スパゲッティ', cat: '穀物・麺' },
+        { name: 'ペンネ', cat: '穀物・麺' },
+        { name: 'マカロニ', cat: '穀物・麺' },
+        { name: '餃子の皮', cat: '穀物・麺' },
+        { name: 'ワンタンの皮', cat: '穀物・麺' },
+        { name: 'カットわかめ', cat: '乾物・海藻' },
+        { name: '乾燥ひじき', cat: '乾物・海藻' },
+        { name: '焼きのり', cat: '乾物・海藻' },
+        { name: '韓国のり', cat: '乾物・海藻' },
+        { name: 'とろろ昆布', cat: '乾物・海藻' },
+        { name: 'だし昆布', cat: '乾物・海藻' },
+        { name: 'かつお節', cat: '乾物・海藻' },
+        { name: '干ししいたけ', cat: '乾物・海藻' },
+        { name: '切り干し大根', cat: '乾物・海藻' },
+        { name: '高野豆腐', cat: '乾物・海藻' },
+        { name: '桜えび', cat: '乾物・海藻' },
+        { name: 'フライドオニオン', cat: '乾物・海藻' },
+        { name: '牛乳', cat: '乳製品' },
+        { name: '生クリーム', cat: '乳製品' },
+        { name: 'とろけるチーズ', cat: '乳製品' },
+        { name: '粉チーズ', cat: '乳製品' },
+        { name: 'カマンベールチーズ', cat: '乳製品' },
+        { name: 'クリームチーズ', cat: '乳製品' },
+        { name: 'モッツァレラチーズ', cat: '乳製品' },
+        { name: '無塩バター', cat: '乳製品' },
+        { name: 'プレーンヨーグルト', cat: '乳製品' },
+        { name: 'ベーコン', cat: '加工食品' },
+        { name: 'ウインナー', cat: '加工食品' },
+        { name: 'ハム', cat: '加工食品' },
+        { name: 'ツナ缶', cat: '加工食品' },
+        { name: 'さば水煮缶', cat: '加工食品' },
+        { name: 'コーン缶', cat: '加工食品' },
+        { name: 'ホールトマト缶', cat: '加工食品' },
+        { name: 'ちくわ', cat: '加工食品' },
+        { name: 'かまぼこ', cat: '加工食品' },
+        { name: '魚肉ソーセージ', cat: '加工食品' },
+        { name: '梅干し', cat: '加工食品' },
+        { name: 'キムチ', cat: '加工食品' },
+        { name: '醤油', cat: '調味料' },
+        { name: 'みりん', cat: '調味料' },
+        { name: '料理酒', cat: '調味料' },
+        { name: '砂糖', cat: '調味料' },
+        { name: '塩', cat: '調味料' },
+        { name: '黒こしょう', cat: '調味料' },
+        { name: '白こしょう', cat: '調味料' },
+        { name: 'サラダ油', cat: '調味料' },
+        { name: 'ごま油', cat: '調味料' },
+        { name: 'オリーブオイル', cat: '調味料' },
+        { name: 'バター', cat: '調味料' },
+        { name: '味噌', cat: '調味料' },
+        { name: '白味噌', cat: '調味料' },
+        { name: '赤味噌', cat: '調味料' },
+        { name: 'だしの素', cat: '調味料' },
+        { name: '鶏ガラスープの素', cat: '調味料' },
+        { name: 'コンソメ', cat: '調味料' },
+        { name: 'めんつゆ', cat: '調味料' },
+        { name: 'ポン酢', cat: '調味料' },
+        { name: '酢', cat: '調味料' },
+        { name: '米酢', cat: '調味料' },
+        { name: '白ワインビネガー', cat: '調味料' },
+        { name: 'マヨネーズ', cat: '調味料' },
+        { name: 'ケチャップ', cat: '調味料' },
+        { name: 'ウスターソース', cat: '調味料' },
+        { name: '中濃ソース', cat: '調味料' },
+        { name: 'オイスターソース', cat: '調味料' },
+        { name: '豆板醤', cat: '調味料' },
+        { name: '甜麺醤', cat: '調味料' },
+        { name: 'ラー油', cat: '調味料' },
+        { name: 'マスタード', cat: '調味料' },
+        { name: 'カレー粉', cat: '調味料' },
+        { name: 'クミン', cat: '調味料' },
+        { name: 'タイム', cat: '調味料' },
+        { name: 'ローズマリー', cat: '調味料' },
+        { name: 'パセリ', cat: '調味料' },
+        { name: 'ローリエ', cat: '調味料' },
+        { name: '白すりごま', cat: '調味料' },
+        { name: '黒ごま', cat: '調味料' },
+        { name: '七味唐辛子', cat: '調味料' },
+        { name: '一味唐辛子', cat: '調味料' },
+        { name: 'わさび', cat: '調味料' },
+        { name: '柚子胡椒', cat: '調味料' },
+        { name: 'レモン汁', cat: '調味料' }
+      ];
 
-    function getFilteredEvaluatedDishes() {
-      const evaluated = DISHES.map(evaluateDish);
-      evaluated.sort((a, b) => {
-        if (a.missingCount !== b.missingCount) return a.missingCount - b.missingCount;
-        if (a.totalCount !== b.totalCount) return a.totalCount - b.totalCount;
-        return b.matchRate - a.matchRate;
-      });
+      // 全155品（和食11・中華8・洋食8・おつまみ11・副菜12 ※元ソースの2品を追加）
+      var DISHES = [
+        // --- 元になるソースから追加したレシピ（2品） ---
+        { id: 'src-wa-01', name: '鶏もも肉の照り焼き（ソース版）', cat: '和食', side: false, time: '15分',
+          ing: [{ n: '鶏もも肉', a: '180g' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: [
+            '鶏もも肉は余分な脂を除き、一口大に切って軽く塩・こしょうを振ります。',
+            'フライパンを中火で熱し、皮目を下にして焼き色がつくまで焼いたら裏返して火を通します。',
+            '余分な油を拭き取り、合わせた醤油・みりん・料理酒・砂糖を加えて照りが出るまで絡めます。'
+          ] },
+        { id: 'src-sn-01', name: '冷奴（ねぎ＆醤油・1人分／ソース版）', cat: 'おつまみ', side: true, time: '3分',
+          ing: [{ n: '絹ごし豆腐', a: '1/2丁（150g）' }, { n: '万能ねぎ', a: '適量' }, { n: '醤油', a: '小さじ1.5' }],
+          steps: [
+            '絹ごし豆腐を器に盛り、小口切りの万能ねぎをのせます。',
+            '醤油をかけていただきます。'
+          ] },
+        // --- 和食（10品） ---
+        { id: 'wa-01', name: '鶏もも肉の照り焼き', cat: '和食', side: false, time: '15分',
+          ing: [{ n: '鶏もも肉', a: '180g' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['鶏もも肉を一口大に切ります。', 'フライパンで皮目から焼き、火を通したら余分な油を拭きます。', '醤油・みりん・料理酒・砂糖を絡めて照りを出します。'] },
+        { id: 'wa-02', name: '豚肉とキャベツの生姜炒め', cat: '和食', side: false, time: '10分',
+          ing: [{ n: '豚こま切れ肉', a: '120g' }, { n: 'キャベツ', a: '2枚' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '小さじ2' }],
+          steps: ['キャベツはざく切り、豚肉は食べやすく切ります。', '豚肉とキャベツを炒め、調味料を絡めます。'] },
+        { id: 'wa-03', name: '鮭とじゃがいものバター醤油ソテー', cat: '和食', side: false, time: '15分',
+          ing: [{ n: '鮭切り身', a: '1切れ' }, { n: 'じゃがいも', a: '1個' }, { n: 'バター', a: '10g' }, { n: '醤油', a: '小さじ2' }],
+          steps: ['じゃがいもをレンジ加熱し、鮭とバターで焼きます。', '仕上げに醤油を絡めます。'] },
+        { id: 'wa-04', name: '親子丼（1人分）', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '鶏もも肉', a: '120g' }, { n: '玉ねぎ', a: '1/4個' }, { n: '卵', a: '2個' }, { n: 'ごはん', a: '1膳' }, { n: 'めんつゆ', a: '大さじ2' }],
+          steps: ['めんつゆと水（大さじ3）で鶏肉と玉ねぎを煮ます。', '溶き卵を流し半熟にし、ごはんにのせます。'] },
+        { id: 'wa-05', name: 'さば味噌煮風時短煮込み', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'さば切り身', a: '1切れ' }, { n: '長ねぎ', a: '1/3本' }, { n: '味噌', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }],
+          steps: ['料理酒・みりん・水（大さじ3）でさばと長ねぎを煮ます。', '味噌を溶き入れて仕上げます。'] },
+        { id: 'wa-06', name: '豚バラとなすのみそ炒め', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '豚バラ肉', a: '100g' }, { n: 'なす', a: '1.5本' }, { n: '味噌', a: '大さじ1/2' }, { n: 'みりん', a: '大さじ1/2' }, { n: 'ごま油', a: '小さじ2' }],
+          steps: ['なすは乱切り、豚バラ肉は食べやすく切ります。', 'ごま油で炒め、味噌とみりんを絡めます。'] },
+        { id: 'wa-07', name: 'ぶり大根風スピード煮', cat: '和食', side: false, time: '18分',
+          ing: [{ n: 'ぶり切り身', a: '1切れ' }, { n: '大根', a: '6cm' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }],
+          steps: ['大根は薄めのいちょう切りにしてレンジ加熱します。', 'ぶりと大根、調味料と水（大さじ4）を煮詰めます。'] },
+        { id: 'wa-08', name: '肉うどん（1人分）', cat: '和食', side: false, time: '10分',
+          ing: [{ n: '冷凍うどん', a: '1玉' }, { n: '牛バラ肉', a: '80g' }, { n: '長ねぎ', a: '1/4本' }, { n: 'めんつゆ', a: '大さじ3' }],
+          steps: ['めんつゆと水（250ml）を温め、牛バラ肉と長ねぎに火を通します。', 'うどんを加えて温め、器に盛ります。'] },
+        { id: 'wa-09', name: '鶏むね肉と小松菜の煮浸し風', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '鶏むね肉', a: '120g' }, { n: '小松菜', a: '1/2束' }, { n: 'めんつゆ', a: '大さじ2' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['鶏むね肉はそぎ切り、小松菜はざく切りにします。', 'めんつゆと水（大さじ4）で煮て、ごま油を垂らします。'] },
+        { id: 'wa-10', name: '鮭と大葉・焼きのりの和風混ぜごはん', cat: '和食', side: false, time: '8分',
+          ing: [{ n: '鮭切り身', a: '1切れ' }, { n: 'ごはん', a: '1膳' }, { n: '焼きのり', a: '1/2枚' }, { n: '白すりごま', a: '小さじ2' }],
+          steps: ['焼いてほぐした鮭とちぎった焼きのり、白すりごまをごはんに混ぜます。'] },
 
-      return evaluated.filter((entry) => {
-        if (state.filterMode === 'can_or_almost') return entry.missingCount <= 2;
-        if (state.filterMode === 'side_snack') {
-          return (
-            Boolean(entry.dish.isSideOrSnack) ||
-            entry.dish.category === 'おつまみ' ||
-            entry.dish.category === '副菜'
-          );
-        }
-        if (state.filterMode === 'few_ingredients') {
-          const totalAllIngredients = Array.isArray(entry.dish.ingredients)
-            ? entry.dish.ingredients.length
-            : 0;
-          return totalAllIngredients <= 3 || entry.totalCount <= 2;
-        }
-        return true;
-      });
-    }
+        // --- 中華（8品） ---
+        { id: 'ch-01', name: '豚肉とピーマンの青椒肉絲風', cat: '中華', side: false, time: '12分',
+          ing: [{ n: '豚こま切れ肉', a: '120g' }, { n: 'ピーマン', a: '3個' }, { n: 'しめじ', a: '1/2パック' }, { n: 'オイスターソース', a: '小さじ2' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['ピーマンは細切り、しめじはほぐします。', 'ごま油で炒め、オイスターソースを絡めます。'] },
+        { id: 'ch-02', name: '卵とトマトの中華炒め', cat: '中華', side: false, time: '8分',
+          ing: [{ n: '卵', a: '2個' }, { n: 'トマト', a: '1個' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '小さじ2' }],
+          steps: ['半熟の炒り卵を作って取り出します。', 'トマトを炒め、鶏ガラスープの素と卵を合わせます。'] },
+        { id: 'ch-03', name: 'もやしと豚バラの旨塩炒め', cat: '中華', side: false, time: '8分',
+          ing: [{ n: '豚バラ肉', a: '100g' }, { n: 'もやし', a: '1/2袋' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['豚バラ肉ともやしを強火で炒めます。', '鶏ガラスープの素と黒こしょうで味付けします。'] },
+        { id: 'ch-04', name: 'ねぎ塩チャーハン（1人分）', cat: '中華', side: false, time: '10分',
+          ing: [{ n: 'ごはん', a: '1膳' }, { n: '卵', a: '1個' }, { n: '長ねぎ', a: '1/3本' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '大さじ1/2' }],
+          steps: ['ごま油で卵とごはんを炒めます。', '長ねぎと鶏ガラスープの素を加えて炒め合わせます。'] },
+        { id: 'ch-05', name: '麻婆豆腐風ピリ辛炒め（1人分）', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '木綿豆腐', a: '1/2丁' }, { n: '豚ひき肉', a: '80g' }, { n: '長ねぎ', a: '1/4本' }, { n: '豆板醤', a: '小さじ1/2' }, { n: 'オイスターソース', a: '小さじ1.5' }],
+          steps: ['豆腐はひと口大、長ねぎはみじん切りにします。', '豚ひき肉と豆板醤を炒め、豆腐・長ねぎ・オイスターソースを絡めます。'] },
+        { id: 'ch-06', name: 'えびとチンゲン菜の中華炒め', cat: '中華', side: false, time: '10分',
+          ing: [{ n: 'むきえび', a: '8尾' }, { n: 'チンゲン菜', a: '1株' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '小さじ2' }],
+          steps: ['チンゲン菜は食べやすく切り、えびと一緒にごま油で炒めます。', '鶏ガラスープの素で味を整えます。'] },
+        { id: 'ch-07', name: '豚肉とニラのレバニラ風炒め', cat: '中華', side: false, time: '9分',
+          ing: [{ n: '豚こま切れ肉', a: '120g' }, { n: 'ニラ', a: '1/2束' }, { n: 'もやし', a: '1/3袋' }, { n: 'オイスターソース', a: '小さじ2' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['豚肉を炒め、もやしと切ったニラを加えてサッと炒めます。', 'オイスターソースと醤油を絡めます。'] },
+        { id: 'ch-08', name: '中華あんかけ焼きそば（1人分）', cat: '中華', side: false, time: '12分',
+          ing: [{ n: '中華麺', a: '1玉' }, { n: '白菜', a: '1枚' }, { n: 'にんじん', a: '3cm' }, { n: '鶏ガラスープの素', a: '小さじ1.5' }, { n: 'オイスターソース', a: '小さじ1' }],
+          steps: ['中華麺を焼き目がつくように焼きます。', '白菜・にんじん・調味料と水（150ml）を煮てとろみをつけ、麺にかけます。'] },
 
-    function renderCategoryTabs() {
-      if (!els.categoryTabs) return;
-      els.categoryTabs.innerHTML = '';
+        // --- 洋食（8品） ---
+        { id: 'yo-01', name: 'ベーコンとほうれん草のバターソテー', cat: '洋食', side: false, time: '8分',
+          ing: [{ n: 'ベーコン', a: '2枚' }, { n: 'ほうれん草', a: '1/2束' }, { n: 'バター', a: '10g' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['バターでベーコンとほうれん草を炒めます。', '塩・黒こしょうで味を整えます。'] },
+        { id: 'yo-02', name: 'ツナとコーンのクリームパスタ（1人分）', cat: '洋食', side: false, time: '15分',
+          ing: [{ n: 'スパゲッティ', a: '100g' }, { n: 'ツナ缶', a: '1/2缶' }, { n: 'コーン缶', a: '大さじ3' }, { n: '牛乳', a: '120ml' }, { n: 'コンソメ', a: '小さじ1' }],
+          steps: ['スパゲッティをゆでます。', 'ツナ・コーン・牛乳・コンソメを温めてパスタと絡めます。'] },
+        { id: 'yo-03', name: 'チーズオムレツ（1人分）', cat: '洋食', side: false, time: '7分',
+          ing: [{ n: '卵', a: '2個' }, { n: 'とろけるチーズ', a: '30g' }, { n: 'バター', a: '10g' }],
+          steps: ['溶き卵をバターで焼き、中央にとろけるチーズをのせます。', '半熟のうちに折りたたみます。'] },
+        { id: 'yo-04', name: 'きのことウインナーのオイル炒め', cat: '洋食', side: false, time: '8分',
+          ing: [{ n: 'ウインナー', a: '3本' }, { n: 'しめじ', a: '1/2パック' }, { n: 'オリーブオイル', a: '大さじ1/2' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['ウインナーとしめじをオリーブオイルで炒めます。', '塩・黒こしょうを振ります。'] },
+        { id: 'yo-05', name: 'トマトとチーズのチキンソテー（1人分）', cat: '洋食', side: false, time: '14分',
+          ing: [{ n: '鶏もも肉', a: '150g' }, { n: 'トマト', a: '1/2個' }, { n: 'とろけるチーズ', a: '30g' }, { n: 'オリーブオイル', a: '小さじ2' }],
+          steps: ['鶏もも肉を皮目から焼いて火を通し、角切りトマトをのせます。', 'チーズをのせてフタをし、溶けたら完成です。'] },
+        { id: 'yo-06', name: 'ハムとチーズのホットサンド風トースト', cat: '洋食', side: false, time: '6分',
+          ing: [{ n: '食パン', a: '1枚' }, { n: 'ハム', a: '2枚' }, { n: 'とろけるチーズ', a: '25g' }, { n: 'マヨネーズ', a: '小さじ1' }],
+          steps: ['食パンにマヨネーズを塗り、ハムとチーズをのせます。', 'トースターで焼き色がつくまで焼きます。'] },
+        { id: 'yo-07', name: 'ベーコンと玉ねぎのコンソメスープパスタ', cat: '洋食', side: false, time: '12分',
+          ing: [{ n: 'スパゲッティ', a: '100g' }, { n: 'ベーコン', a: '2枚' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'コンソメ', a: '小さじ1.5' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['薄切り玉ねぎとベーコンを炒め、水（250ml）とコンソメを煮立てます。', 'スパゲッティをゆで汁ごと加えて煮絡め、黒こしょうを振ります。'] },
+        { id: 'yo-08', name: 'えびとブロッコリーのガーリックバター炒め', cat: '洋食', side: false, time: '10分',
+          ing: [{ n: 'むきえび', a: '8尾' }, { n: 'ブロッコリー', a: '1/3株' }, { n: 'バター', a: '10g' }, { n: '塩', a: '少々' }],
+          steps: ['ブロッコリーはレンジ加熱し、むきえびと一緒にバターで炒めます。', '塩で味を整えます。'] },
 
-      INGREDIENT_CATEGORIES.forEach((category) => {
-        const isActive = state.selectedCategory === category;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('role', 'tab');
-        btn.setAttribute('aria-selected', String(isActive));
-        btn.className = `${
-          isActive ? 'btn-primary' : 'btn-secondary'
-        } px-3.5 py-2 text-xs sm:text-sm font-bold cursor-pointer`;
-        btn.textContent = category;
+        // --- おつまみ（10品） ---
+        { id: 'sn-01', name: '冷奴（ねぎ＆醤油・1人分）', cat: 'おつまみ', side: true, time: '3分',
+          ing: [{ n: '絹ごし豆腐', a: '1/2丁' }, { n: '万能ねぎ', a: '適量' }, { n: '醤油', a: '小さじ1.5' }],
+          steps: ['絹ごし豆腐に万能ねぎと醤油をかけます。'] },
+        { id: 'sn-02', name: 'たたききゅうりのごま油和え', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: 'きゅうり', a: '1本' }, { n: 'ごま油', a: '小さじ1' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }, { n: '白すりごま', a: '小さじ1' }],
+          steps: ['きゅうりをたたいてちぎり、調味料と和えます。'] },
+        { id: 'sn-03', name: '厚揚げのねぎポン酢焼き', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: '厚揚げ', a: '1枚' }, { n: '万能ねぎ', a: '適量' }, { n: 'ポン酢', a: '大さじ1' }],
+          steps: ['厚揚げを焼いてひと口大に切り、万能ねぎとポン酢をかけます。'] },
+        { id: 'sn-04', name: 'ちくわとチーズのおつまみ', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: 'ちくわ', a: '2本' }, { n: 'とろけるチーズ', a: '20g' }, { n: 'マヨネーズ', a: '小さじ1' }],
+          steps: ['ちくわにチーズとマヨネーズを詰めてレンジ（600W）で約40秒加熱します。'] },
+        { id: 'sn-05', name: '納豆キムチおつまみ', cat: 'おつまみ', side: true, time: '3分',
+          ing: [{ n: '納豆', a: '1パック' }, { n: 'キムチ', a: '40g' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['納豆とキムチを混ぜ、ごま油を垂らします。'] },
+        { id: 'sn-06', name: '枝豆とベーコンのペッパー炒め', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: '枝豆', a: '60g' }, { n: 'ベーコン', a: '1枚' }, { n: '黒こしょう', a: '少々' }, { n: 'オリーブオイル', a: '小さじ1' }],
+          steps: ['切ったベーコンと枝豆をオリーブオイルで炒め、黒こしょうを振ります。'] },
+        { id: 'sn-07', name: 'たこときゅうりのさっぱり和え', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: 'たこゆで足', a: '60g' }, { n: 'きゅうり', a: '1/2本' }, { n: 'ポン酢', a: '大さじ1' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['たこときゅうりを薄切りにし、ポン酢とごま油で和えます。'] },
+        { id: 'sn-08', name: '韓国のり×アボカド×チーズおつまみ', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: 'アボカド', a: '1/2個' }, { n: 'クリームチーズ', a: '20g' }, { n: '韓国のり', a: '2枚' }, { n: '醤油', a: '小さじ1/2' }],
+          steps: ['アボカドとクリームチーズをひと口大に切り、醤油を垂らして韓国のりで巻きます。'] },
+        { id: 'sn-09', name: 'ウインナーとじゃがいものカレー炒め', cat: 'おつまみ', side: true, time: '8分',
+          ing: [{ n: 'ウインナー', a: '3本' }, { n: 'じゃがいも', a: '1/2個' }, { n: 'カレー粉', a: '小さじ1/2' }, { n: 'サラダ油', a: '小さじ1' }],
+          steps: ['レンジ加熱したじゃがいもとウインナーを炒め、カレー粉を絡めます。'] },
+        { id: 'sn-10', name: 'しらすおろしポン酢', cat: 'おつまみ', side: true, time: '3分',
+          ing: [{ n: 'しらす干し', a: '25g' }, { n: '大根', a: '4cm' }, { n: 'ポン酢', a: '大さじ1' }],
+          steps: ['大根をおろし、しらす干しをのせてポン酢をかけます。'] },
 
-        btn.addEventListener('click', () => {
-          state.selectedCategory = category;
-          renderCategoryTabs();
-          renderChecklist();
-        });
+        // --- 副菜（12品） ---
+        { id: 'sd-01', name: 'ほうれん草のごま和え', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'ほうれん草', a: '1/2束' }, { n: '白すりごま', a: '大さじ1' }, { n: '醤油', a: '小さじ1.5' }, { n: '砂糖', a: '小さじ1/2' }],
+          steps: ['ゆでて水気を絞ったほうれん草を調味料で和えます。'] },
+        { id: 'sd-02', name: 'わかめと卵のスープ（1人分）', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'カットわかめ', a: '小さじ2' }, { n: '卵', a: '1個' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '少々' }],
+          steps: ['水（180ml）と鶏ガラスープの素を温め、わかめと溶き卵を流します。'] },
+        { id: 'sd-03', name: 'ブロッコリーとツナのサラダ', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'ブロッコリー', a: '1/4株' }, { n: 'ツナ缶', a: '1/2缶' }, { n: 'マヨネーズ', a: '大さじ1' }, { n: '醤油', a: '小さじ1/2' }],
+          steps: ['レンジ加熱したブロッコリーとツナをマヨネーズ・醤油で和えます。'] },
+        { id: 'sd-04', name: '大根と油揚げのみそ汁（1人分）', cat: '副菜', side: true, time: '8分',
+          ing: [{ n: '大根', a: '4cm' }, { n: '油揚げ', a: '1/4枚' }, { n: 'だしの素', a: '小さじ1/2' }, { n: '味噌', a: '大さじ1/2〜1' }],
+          steps: ['だしで大根と油揚げを煮て、味噌を溶き入れます。'] },
+        { id: 'sd-05', name: 'もやしナムル（1人分）', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'もやし', a: '1/2袋' }, { n: 'ごま油', a: '小さじ1.5' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }, { n: '白すりごま', a: '小さじ1' }],
+          steps: ['レンジ加熱して水気を切ったもやしを調味料で和えます。'] },
+        { id: 'sd-06', name: 'かまぼこときゅうりのわさび和え', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'かまぼこ', a: '4切れ' }, { n: 'きゅうり', a: '1/2本' }, { n: 'わさび', a: '少々' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['切ったかまぼこときゅうりをわさび醤油で和えます。'] },
+        { id: 'sd-07', name: 'にんじんとツナのきんぴら風', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: 'にんじん', a: '1/3本' }, { n: 'ツナ缶', a: '1/2缶' }, { n: '醤油', a: '小さじ2' }, { n: 'みりん', a: '小さじ2' }],
+          steps: ['細切りにしたにんじんとツナを炒め、醤油とみりんを絡めます。'] },
+        { id: 'sd-08', name: 'トマトとコーンのさっぱりサラダ', cat: '副菜', side: true, time: '4分',
+          ing: [{ n: 'トマト', a: '1/2個' }, { n: 'コーン缶', a: '大さじ2' }, { n: 'オリーブオイル', a: '小さじ2' }, { n: '酢', a: '小さじ1' }],
+          steps: ['角切りトマトとコーンを合わせ、オリーブオイルと酢で和えます。'] },
+        { id: 'sd-09', name: 'きのこと油揚げのしょうゆ汁（1人分）', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: 'しめじ', a: '1/3パック' }, { n: '油揚げ', a: '1/4枚' }, { n: 'だしの素', a: '小さじ1/2' }, { n: '醤油', a: '小さじ1.5' }],
+          steps: ['水（180ml）とだしの素でしめじと油揚げを煮て、醤油で味を整えます。'] },
+        { id: 'sd-10', name: '白菜とツナのレンジ蒸し和え', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: '白菜', a: '1.5枚' }, { n: 'ツナ缶', a: '1/2缶' }, { n: 'ポン酢', a: '大さじ1' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['ざく切り白菜をレンジ加熱して水気を絞り、ツナとポン酢・ごま油で和えます。'] },
+        { id: 'sd-11', name: 'キャベツとかつお節の塩昆布風和え', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'キャベツ', a: '2枚' }, { n: 'かつお節', a: '1袋' }, { n: '醤油', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['ざく切りキャベツをレンジ加熱して水気を絞り、かつお節・醤油・ごま油で和えます。'] },
+        { id: 'sd-12', name: 'さつまいもの甘じょっぱバター煮', cat: '副菜', side: true, time: '10分',
+          ing: [{ n: 'さつまいも', a: '1/2本' }, { n: 'バター', a: '10g' }, { n: '砂糖', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['ひと口大に切ったさつまいもをレンジ加熱し、バター・砂糖・醤油で絡めます。'] },
+        // --- 追加レシピ（約3倍化に向けて追加） ---
+        { id: 'wa-add-01', name: '鶏むね肉の南蛮漬け風（1人分）', cat: '和食', side: false, time: '15分',
+          ing: [{ n: '鶏むね肉', a: '130g' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'にんじん', a: '2cm' }, { n: '酢', a: '大さじ1' }, { n: '醤油', a: '小さじ2' }, { n: '砂糖', a: '小さじ1.5' }],
+          steps: ['鶏むね肉をそぎ切りにして片栗粉をまぶし、フライパンで焼きます。', '薄切り玉ねぎ・にんじんと調味料を合わせ、熱いうちに鶏肉を浸します。'] },
+        { id: 'wa-add-02', name: '豚ロースの生姜焼き（1人分）', cat: '和食', side: false, time: '10分',
+          ing: [{ n: '豚ロース切り身', a: '2枚' }, { n: '玉ねぎ', a: '1/4個' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }],
+          steps: ['豚ロース肉は筋切りし、薄切り玉ねぎと一緒にフライパンで焼きます。', '醤油・みりん・料理酒を煮絡めて仕上げます。'] },
+        { id: 'wa-add-03', name: 'ぶり照り焼き（1人分）', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'ぶり切り身', a: '1切れ' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['ぶりに軽く塩をふり、フライパンで両面に焼き色をつけます。', '余分な油を拭き取り、調味料を加えて照りが出るまで絡めます。'] },
+        { id: 'wa-add-04', name: 'たらと白菜の和風蒸し煮', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'たら切り身', a: '1切れ' }, { n: '白菜', a: '2枚' }, { n: 'しめじ', a: '1/2パック' }, { n: 'めんつゆ', a: '大さじ2' }, { n: '料理酒', a: '大さじ1' }],
+          steps: ['白菜・しめじ・たらをフライパンに入れ、めんつゆと料理酒・水（大さじ3）を加えます。', 'フタをして中火で蒸し煮にし、火を通します。'] },
+        { id: 'wa-add-05', name: 'あじの竜田揚げ風焼き', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'あじ切り身', a: '1〜2切れ' }, { n: '醤油', a: '小さじ2' }, { n: '料理酒', a: '小さじ2' }, { n: 'みりん', a: '小さじ1' }, { n: 'サラダ油', a: '大さじ1' }],
+          steps: ['あじに醤油・料理酒・みりんを絡めて5分ほどおき、片栗粉をまぶします。', '少量のサラダ油でカリッと焼き上げます。'] },
+        { id: 'wa-add-06', name: '鶏ささみとほうれん草のごまみそ炒め', cat: '和食', side: false, time: '10分',
+          ing: [{ n: '鶏ささみ', a: '2本' }, { n: 'ほうれん草', a: '1/2束' }, { n: '味噌', a: '小さじ2' }, { n: 'みりん', a: '小さじ2' }, { n: '白すりごま', a: '小さじ2' }],
+          steps: ['筋を取ったささみとざく切りほうれん草を炒めます。', '味噌・みりん・白すりごまを混ぜて絡めます。'] },
+        { id: 'wa-add-07', name: '肉じゃが風時短煮（1人分）', cat: '和食', side: false, time: '18分',
+          ing: [{ n: '牛バラ肉', a: '80g' }, { n: 'じゃがいも', a: '1.5個' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'にんじん', a: '3cm' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1.5' }],
+          steps: ['じゃがいも・玉ねぎ・にんじんを切り、牛バラ肉と一緒に炒めます。', '調味料と水（100ml）を加え、落し蓋をして汁気が少なくなるまで煮ます。'] },
+        { id: 'wa-add-08', name: '里芋と鶏もも肉のほっこり煮', cat: '和食', side: false, time: '18分',
+          ing: [{ n: '鶏もも肉', a: '100g' }, { n: '里芋', a: '3個' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['皮をむいて切った里芋をレンジ加熱します。', '鶏もも肉・里芋・調味料と水（100ml）を中火で煮含めます。'] },
+        { id: 'wa-add-09', name: '牛肉とごぼう・にんじん風きんぴら丼', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '牛肉切り落とし', a: '100g' }, { n: 'にんじん', a: '1/3本' }, { n: 'ごはん', a: '1膳' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['細切りにんじんと牛肉を炒めます。', '調味料を絡め、ごはんにのせます。'] },
+        { id: 'wa-add-10', name: 'いわしの梅煮風時短煮込み', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'いわし', a: '2尾' }, { n: '梅干し', a: '1個' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '料理酒', a: '大さじ1' }],
+          steps: ['いわしとつぶした梅干し、調味料と水（大さじ4）をフライパンに入れます。', 'フタをして中火で煮汁を絡めます。'] },
+        { id: 'wa-add-11', name: 'きのこと油揚げの炊き込み風混ぜごはん', cat: '和食', side: false, time: '10分',
+          ing: [{ n: 'ごはん', a: '1膳' }, { n: '油揚げ', a: '1/2枚' }, { n: 'しめじ', a: '1/3パック' }, { n: 'めんつゆ', a: '大さじ1.5' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['油揚げとしめじを細かく切り、めんつゆとだしの素・水（大さじ2）でサッと煮ます。', '温かいごはんと混ぜ合わせます。'] },
+        { id: 'wa-add-12', name: 'きつねうどん（1人分）', cat: '和食', side: false, time: '8分',
+          ing: [{ n: '冷凍うどん', a: '1玉' }, { n: '油揚げ', a: '1枚' }, { n: 'めんつゆ', a: '大さじ3' }, { n: '万能ねぎ', a: '適量' }],
+          steps: ['めんつゆと水（250ml）を温め、油揚げとうどんを入れて煮ます。', '器に盛り、万能ねぎを散らします。'] },
+        { id: 'wa-add-13', name: 'ざるそば（1人分）', cat: '和食', side: false, time: '8分',
+          ing: [{ n: 'そば', a: '1束' }, { n: 'めんつゆ', a: '大さじ3' }, { n: '万能ねぎ', a: '適量' }, { n: 'わさび', a: '少々' }],
+          steps: ['そばをゆでて冷水で締め、水気を切ります。', '冷たい水で割っためんつゆと万能ねぎ・わさびを添えます。'] },
+        { id: 'wa-add-14', name: '鯛茶漬け風だし茶漬け（1人分）', cat: '和食', side: false, time: '5分',
+          ing: [{ n: 'たい切り身', a: '3〜4切れ' }, { n: 'ごはん', a: '1膳' }, { n: '焼きのり', a: '1/2枚' }, { n: '白すりごま', a: '小さじ1' }, { n: 'だしの素', a: '小さじ1/2' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['ごはんにたい切り身・ちぎった焼きのり・白すりごまをのせます。', 'だしの素と醤油を溶いた熱湯（150ml）を回しかけます。'] },
+        { id: 'wa-add-15', name: 'かじき・たらの幽庵焼き風', cat: '和食', side: false, time: '12分',
+          ing: [{ n: 'たら切り身', a: '1切れ' }, { n: '醤油', a: '小さじ2' }, { n: 'みりん', a: '小さじ2' }, { n: '料理酒', a: '小さじ2' }, { n: 'レモン汁', a: '小さじ1/2' }],
+          steps: ['醤油・みりん・料理酒・レモン汁にたらを5〜10分浸けます。', '汁気を軽く拭いてフライパンで焼き上げます。'] },
+        { id: 'wa-add-16', name: '豚ヒレ肉の和風ソテー', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '豚ヒレ肉', a: '120g' }, { n: 'まいたけ', a: '1/2パック' }, { n: '醤油', a: '小さじ2' }, { n: 'みりん', a: '小さじ2' }, { n: 'バター', a: '8g' }],
+          steps: ['食べやすく切った豚ヒレ肉とほぐしたまいたけを焼きます。', 'バターと醤油・みりんを絡めます。'] },
+        { id: 'wa-add-17', name: '鶏ひき肉と大根のそぼろ煮', cat: '和食', side: false, time: '15分',
+          ing: [{ n: '鶏ひき肉', a: '100g' }, { n: '大根', a: '6cm' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['角切り大根をレンジ加熱します。', '鶏ひき肉を炒め、大根と調味料・水（80ml）を加えて煮絡めます。'] },
+        { id: 'wa-add-18', name: '餅と油揚げの和風お雑煮風', cat: '和食', side: false, time: '8分',
+          ing: [{ n: 'もち', a: '2個' }, { n: '油揚げ', a: '1/2枚' }, { n: '小松菜', a: '1/3束' }, { n: 'だしの素', a: '小さじ1' }, { n: '醤油', a: '小さじ2' }],
+          steps: ['もちと油揚げ・小松菜をだしと醤油の汁（200ml）で柔らかくなるまで煮ます。'] },
+        { id: 'wa-add-19', name: '手羽元のさっぱり黒酢・お酢煮風', cat: '和食', side: false, time: '20分',
+          ing: [{ n: '手羽元', a: '3本' }, { n: '酢', a: '大さじ1.5' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['手羽元に焼き色をつけます。', '酢・醤油・みりん・砂糖と水（100ml）を加え、フタをして煮詰めます。'] },
+        { id: 'wa-add-20', name: '高野豆腐と野菜の含め煮風', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '高野豆腐', a: '1枚' }, { n: 'にんじん', a: '2cm' }, { n: 'しめじ', a: '1/3パック' }, { n: 'めんつゆ', a: '大さじ2' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['戻して切った高野豆腐・にんじん・しめじをめんつゆと砂糖・水（120ml）で煮ます。'] },
+        { id: 'wa-add-21', name: 'あさりとしめじの酒蒸し', cat: '和食', side: false, time: '8分',
+          ing: [{ n: 'あさり', a: '120g' }, { n: 'しめじ', a: '1/2パック' }, { n: '料理酒', a: '大さじ2' }, { n: '醤油', a: '小さじ1' }, { n: 'バター', a: '8g' }],
+          steps: ['あさりとしめじをフライパンに入れ、料理酒と醤油を回しかけてフタをし蒸し焼きにします。', '仕上げにバターを溶かします。'] },
+        { id: 'wa-add-22', name: 'サーモンとアボカドのわさび醤油丼', cat: '和食', side: false, time: '6分',
+          ing: [{ n: 'サーモン刺身', a: '80g' }, { n: 'アボカド', a: '1/2個' }, { n: 'ごはん', a: '1膳' }, { n: '醤油', a: '大さじ1' }, { n: 'わさび', a: '少々' }, { n: '白すりごま', a: '小さじ1' }],
+          steps: ['サーモンとアボカドをひと口大に切り、わさび醤油と白すりごまで和えます。', 'ごはんにのせます。'] },
+        { id: 'wa-add-23', name: 'まぐろと長ねぎのづけ丼風', cat: '和食', side: false, time: '7分',
+          ing: [{ n: 'まぐろ刺身', a: '80g' }, { n: '長ねぎ', a: '1/5本' }, { n: 'ごはん', a: '1膳' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['醤油とみりん・ごま油を混ぜ、まぐろと小口ねぎをサッと和えます。', 'ごはんにのせます。'] },
+        { id: 'wa-add-24', name: '鶏もも肉とキャベツの味噌バター炒め', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '鶏もも肉', a: '130g' }, { n: 'キャベツ', a: '2枚' }, { n: '味噌', a: '小さじ2' }, { n: 'バター', a: '10g' }, { n: '料理酒', a: '小さじ2' }],
+          steps: ['鶏もも肉とざく切りキャベツを炒めます。', 'バターと味噌・料理酒を絡めます。'] },
+        { id: 'wa-add-25', name: '切り干し大根と油揚げの煮物', cat: '和食', side: false, time: '12分',
+          ing: [{ n: '切り干し大根', a: '25g' }, { n: '油揚げ', a: '1/2枚' }, { n: 'にんじん', a: '2cm' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['水戻しした切り干し大根・油揚げ・にんじんを炒めます。', '調味料と水（100ml）を加えて煮含めます。'] },
+        { id: 'ch-add-01', name: '鶏もも肉とカシューナッツ風ピーマン炒め', cat: '中華', side: false, time: '12分',
+          ing: [{ n: '鶏もも肉', a: '130g' }, { n: 'ピーマン', a: '3個' }, { n: 'パプリカ', a: '1/4個' }, { n: 'オイスターソース', a: '小さじ2' }, { n: '醤油', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1.5' }],
+          steps: ['一口大の鶏もも肉と切ったピーマン・パプリカをごま油で炒めます。', 'オイスターソースと醤油を絡めます。'] },
+        { id: 'ch-add-02', name: 'かに玉風あんかけ天津飯（1人分）', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '卵', a: '2個' }, { n: 'かまぼこ', a: '3切れ' }, { n: 'ごはん', a: '1膳' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: '醤油', a: '小さじ1.5' }, { n: '酢', a: '小さじ1' }],
+          steps: ['卵とかまぼこを混ぜてごま油で焼き、ごはんにのせます。', '鶏ガラスープの素・醤油・酢・水（120ml）を煮立ててあんをかけます。'] },
+        { id: 'ch-add-03', name: '豚バラとキャベツの回鍋肉風', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '豚バラ肉', a: '100g' }, { n: 'キャベツ', a: '2枚' }, { n: 'ピーマン', a: '1個' }, { n: '豆板醤', a: '小さじ1/2' }, { n: 'オイスターソース', a: '小さじ1.5' }, { n: '味噌', a: '小さじ1' }],
+          steps: ['豚バラ肉とざく切りキャベツ・ピーマンを炒めます。', '豆板醤・オイスターソース・味噌を絡めます。'] },
+        { id: 'ch-add-04', name: '春雨と豚ひき肉のピリ辛炒め', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '春雨', a: '30g' }, { n: '豚ひき肉', a: '80g' }, { n: 'ニラ', a: '1/3束' }, { n: '豆板醤', a: '小さじ1/2' }, { n: '醤油', a: '大さじ1' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }],
+          steps: ['春雨をゆでて水気を切り、豚ひき肉・ニラと一緒に炒めます。', '豆板醤・醤油・鶏ガラスープの素を絡めます。'] },
+        { id: 'ch-add-05', name: 'えびと卵のチリソース風炒め', cat: '中華', side: false, time: '10分',
+          ing: [{ n: 'むきえび', a: '8尾' }, { n: '卵', a: '1個' }, { n: '長ねぎ', a: '1/4本' }, { n: 'ケチャップ', a: '大さじ1.5' }, { n: '豆板醤', a: '小さじ1/2' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }],
+          steps: ['むきえびを炒め、溶き卵を流し入れて半熟にします。', 'みじん切り長ねぎとケチャップ・豆板醤・鶏ガラスープの素を絡めます。'] },
+        { id: 'ch-add-06', name: '鶏むね肉の棒棒鶏風サラダ麺', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '中華麺', a: '1玉' }, { n: '鶏むね肉', a: '100g' }, { n: 'きゅうり', a: '1/2本' }, { n: '白すりごま', a: '大さじ1' }, { n: '醤油', a: '大さじ1' }, { n: '酢', a: '小さじ2' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['鶏むね肉をレンジ加熱して裂き、中華麺をゆでて冷水で締めます。', '千切りきゅうりとともに、ごまだれ調味料で和えます。'] },
+        { id: 'ch-add-07', name: '豚肉と白菜の中華うま煮', cat: '中華', side: false, time: '12分',
+          ing: [{ n: '豚こま切れ肉', a: '100g' }, { n: '白菜', a: '2枚' }, { n: 'しめじ', a: '1/2パック' }, { n: '鶏ガラスープの素', a: '小さじ1.5' }, { n: 'オイスターソース', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['豚肉・白菜・しめじをごま油で炒めます。', '鶏ガラスープの素・オイスターソース・水（150ml）を加えて煮ます。'] },
+        { id: 'ch-add-08', name: 'トマトと豚バラの中華卵スープ', cat: '中華', side: false, time: '8分',
+          ing: [{ n: '豚バラ肉', a: '60g' }, { n: 'トマト', a: '1/2個' }, { n: '卵', a: '1個' }, { n: '鶏ガラスープの素', a: '小さじ1.5' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['豚バラ肉と角切りトマトを炒め、水（200ml）と鶏ガラスープの素を加えます。', '沸騰したら溶き卵を回し入れ、ごま油を垂らします。'] },
+        { id: 'ch-add-09', name: 'にんにくの芽・ニラと豚こまの中華炒め', cat: '中華', side: false, time: '8分',
+          ing: [{ n: '豚こま切れ肉', a: '120g' }, { n: 'ニラ', a: '1/2束' }, { n: 'にんじん', a: '2cm' }, { n: 'オイスターソース', a: '小さじ2' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['豚こま肉・細切りにんじん・切ったニラを炒めます。', 'オイスターソースを絡めます。'] },
+        { id: 'ch-add-10', name: '焼き餃子風フライパン蒸し（1人分）', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '餃子の皮', a: '8枚' }, { n: '豚ひき肉', a: '100g' }, { n: 'キャベツ', a: '1枚' }, { n: 'ニラ', a: '1/5束' }, { n: '醤油', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['みじん切りのキャベツ・ニラ・豚ひき肉・醤油・ごま油を混ぜて皮で包みます。', 'フライパンで焼き色をつけ、お湯（大さじ3）を加えてフタをし蒸し焼きにします。'] },
+        { id: 'ch-add-11', name: 'ワンタン風スープ（1人分）', cat: '中華', side: false, time: '8分',
+          ing: [{ n: 'ワンタンの皮', a: '6枚' }, { n: '豚ひき肉', a: '60g' }, { n: 'ほうれん草', a: '1/4束' }, { n: '鶏ガラスープの素', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['豚ひき肉を皮で包み、鶏ガラスープの素・醤油・水（200ml）でゆでます。', 'ほうれん草を加えてごま油を垂らします。'] },
+        { id: 'ch-add-12', name: '鶏ひき肉と茄子のピリ辛そぼろ炒め', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '鶏ひき肉', a: '100g' }, { n: 'なす', a: '1.5本' }, { n: '豆板醤', a: '小さじ1/2' }, { n: 'オイスターソース', a: '小さじ1.5' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['なすを乱切りにして炒め、鶏ひき肉も加えます。', '豆板醤とオイスターソースを絡めます。'] },
+        { id: 'ch-add-13', name: 'もやしとニラのピリ辛中華炒め', cat: '中華', side: false, time: '7分',
+          ing: [{ n: 'もやし', a: '1/2袋' }, { n: 'ニラ', a: '1/3束' }, { n: '豚バラ肉', a: '80g' }, { n: 'ラー油', a: '小さじ1/2' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['豚バラ肉ともやしを炒め、ニラを加えます。', '鶏ガラスープの素・醤油・ラー油で味を整えます。'] },
+        { id: 'ch-add-14', name: 'えびとパプリカの塩炒め', cat: '中華', side: false, time: '9分',
+          ing: [{ n: 'むきえび', a: '8尾' }, { n: 'パプリカ', a: '1/4個' }, { n: 'アスパラガス', a: '2本' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1.5' }],
+          steps: ['えび・切ったパプリカ・アスパラガスを炒めます。', '鶏ガラスープの素でさっぱりと仕上げます。'] },
+        { id: 'ch-add-15', name: '中華風鶏もも肉の唐揚げ風焼き', cat: '中華', side: false, time: '14分',
+          ing: [{ n: '鶏もも肉', a: '150g' }, { n: '醤油', a: '小さじ2' }, { n: '料理酒', a: '小さじ2' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }, { n: 'サラダ油', a: '大さじ1' }],
+          steps: ['鶏もも肉に醤油・料理酒・鶏ガラスープの素を揉み込み、片栗粉をまぶします。', 'フライパンでこんがり焼き上げます。'] },
+        { id: 'ch-add-16', name: 'チンゲン菜とベーコンの旨塩炒め', cat: '中華', side: false, time: '8分',
+          ing: [{ n: 'チンゲン菜', a: '1株' }, { n: 'ベーコン', a: '2枚' }, { n: '鶏ガラスープの素', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['切ったチンゲン菜とベーコンをごま油で炒め、鶏ガラスープの素で味を整えます。'] },
+        { id: 'ch-add-17', name: '酸辣湯風春雨スープ（1人分）', cat: '中華', side: false, time: '9分',
+          ing: [{ n: '春雨', a: '20g' }, { n: '木綿豆腐', a: '1/4丁' }, { n: '卵', a: '1個' }, { n: '鶏ガラスープの素', a: '小さじ1.5' }, { n: '酢', a: '大さじ1' }, { n: 'ラー油', a: '小さじ1/2' }],
+          steps: ['水（200ml）と鶏ガラスープの素・春雨・角切り豆腐を煮ます。', '溶き卵を流し、酢とラー油を加えて仕上げます。'] },
+        { id: 'ch-add-18', name: '豚バラと大根の中華炒め', cat: '中華', side: false, time: '11分',
+          ing: [{ n: '豚バラ肉', a: '100g' }, { n: '大根', a: '5cm' }, { n: 'オイスターソース', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['薄切り大根をレンジ加熱し、豚バラ肉と一緒にごま油で炒めます。', 'オイスターソースと醤油を絡めます。'] },
+        { id: 'ch-add-19', name: '牛肉とピーマンのオイスター炒め', cat: '中華', side: false, time: '10分',
+          ing: [{ n: '牛肉切り落とし', a: '100g' }, { n: 'ピーマン', a: '3個' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'オイスターソース', a: '小さじ2' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['牛肉と細切りピーマン・薄切り玉ねぎを炒めます。', 'オイスターソースを絡めます。'] },
+        { id: 'ch-add-20', name: 'ごま油香るザーサイ・キムチ風豚炒め', cat: '中華', side: false, time: '8分',
+          ing: [{ n: '豚こま切れ肉', a: '100g' }, { n: 'キムチ', a: '50g' }, { n: '長ねぎ', a: '1/4本' }, { n: 'ごま油', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['豚こま肉と小口ねぎを炒め、キムチと醤油・ごま油をサッと絡めます。'] },
+        { id: 'yo-add-01', name: 'ナポリタン（1人分）', cat: '洋食', side: false, time: '12分',
+          ing: [{ n: 'スパゲッティ', a: '100g' }, { n: 'ウインナー', a: '3本' }, { n: 'ピーマン', a: '1個' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'ケチャップ', a: '大さじ2.5' }, { n: 'バター', a: '8g' }],
+          steps: ['スパゲッティをゆでます。', 'ウインナー・ピーマン・玉ねぎを炒め、ケチャップとバター・スパゲッティを絡めます。'] },
+        { id: 'yo-add-02', name: 'カルボナーラ風ワンパンパスタ（1人分）', cat: '洋食', side: false, time: '13分',
+          ing: [{ n: 'スパゲッティ', a: '100g' }, { n: 'ベーコン', a: '2枚' }, { n: '卵', a: '1個' }, { n: '粉チーズ', a: '大さじ1.5' }, { n: '牛乳', a: '80ml' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['ベーコンを炒め、牛乳と水（150ml）でスパゲッティをゆで絡めます。', '火を止めて溶き卵と粉チーズを混ぜ、黒こしょうを振ります。'] },
+        { id: 'yo-add-03', name: 'きのことベーコンのトマトソースパスタ（1人分）', cat: '洋食', side: false, time: '14分',
+          ing: [{ n: 'スパゲッティ', a: '100g' }, { n: 'ホールトマト缶', a: '1/3缶' }, { n: 'ベーコン', a: '2枚' }, { n: 'しめじ', a: '1/2パック' }, { n: 'コンソメ', a: '小さじ1' }, { n: 'オリーブオイル', a: '大さじ1/2' }],
+          steps: ['ベーコン・しめじをオリーブオイルで炒め、ホールトマト缶とコンソメを煮詰めます。', 'ゆでたスパゲッティを絡めます。'] },
+        { id: 'yo-add-04', name: 'チキンライス風ケチャップライス（1人分）', cat: '洋食', side: false, time: '10分',
+          ing: [{ n: 'ごはん', a: '1膳' }, { n: '鶏もも肉', a: '100g' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'コーン缶', a: '大さじ2' }, { n: 'ケチャップ', a: '大さじ2' }, { n: 'バター', a: '8g' }],
+          steps: ['鶏もも肉・玉ねぎ・コーンをバターで炒めます。', 'ごはんを加えて炒め、ケチャップで味を整えます。'] },
+        { id: 'yo-add-05', name: 'クリームシチュー風時短煮込み（1人分）', cat: '洋食', side: false, time: '15分',
+          ing: [{ n: '鶏もも肉', a: '120g' }, { n: 'じゃがいも', a: '1個' }, { n: 'にんじん', a: '3cm' }, { n: '玉ねぎ', a: '1/4個' }, { n: '牛乳', a: '150ml' }, { n: 'コンソメ', a: '小さじ1.5' }],
+          steps: ['一口大の鶏肉と野菜を炒め、水（100ml）とコンソメで柔らかくなるまで煮ます。', '牛乳を加えて温め、塩・こしょうで味を整えます。'] },
+        { id: 'yo-add-06', name: 'ミネストローネ風具だくさんスープ（1人分）', cat: '洋食', side: false, time: '12分',
+          ing: [{ n: 'ホールトマト缶', a: '1/3缶' }, { n: 'キャベツ', a: '1枚' }, { n: 'にんじん', a: '2cm' }, { n: 'ウインナー', a: '2本' }, { n: 'コンソメ', a: '小さじ1.5' }, { n: 'オリーブオイル', a: '小さじ1' }],
+          steps: ['切った野菜とウインナーをオリーブオイルで炒めます。', 'ホールトマト缶・コンソメ・水（150ml）を加えて煮ます。'] },
+        { id: 'yo-add-07', name: 'チーズinハンバーグ風フライパン焼き（1人分）', cat: '洋食', side: false, time: '15分',
+          ing: [{ n: '合いびき肉', a: '130g' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'とろけるチーズ', a: '25g' }, { n: 'ケチャップ', a: '大さじ1' }, { n: 'ウスターソース', a: '大さじ1' }],
+          steps: ['みじん切り玉ねぎと合いびき肉を混ぜ、中央にチーズを包んで成形します。', '両面を焼き、ケチャップとウスターソースを絡めます。'] },
+        { id: 'yo-add-08', name: 'サーモンとほうれん草のクリームソテー', cat: '洋食', side: false, time: '12分',
+          ing: [{ n: '鮭切り身', a: '1切れ' }, { n: 'ほうれん草', a: '1/2束' }, { n: '生クリーム', a: '大さじ3' }, { n: 'バター', a: '10g' }, { n: '塩', a: '少々' }],
+          steps: ['鮭とほうれん草をバターで焼きます。', '生クリームを加えて軽く煮詰め、塩で味を整えます。'] },
+        { id: 'yo-add-09', name: 'ペンネアラビアータ風（1人分）', cat: '洋食', side: false, time: '13分',
+          ing: [{ n: 'ペンネ', a: '80g' }, { n: 'ホールトマト缶', a: '1/3缶' }, { n: 'ベーコン', a: '1枚' }, { n: 'オリーブオイル', a: '大さじ1/2' }, { n: 'コンソメ', a: '小さじ1' }],
+          steps: ['ペンネをゆでます。', 'ベーコンをオリーブオイルで炒め、ホールトマト缶とコンソメを煮詰めてペンネを絡めます。'] },
+        { id: 'yo-add-10', name: 'マカロニチーズグラタン風（1人分）', cat: '洋食', side: false, time: '14分',
+          ing: [{ n: 'マカロニ', a: '60g' }, { n: 'ブロッコリー', a: '1/4株' }, { n: '牛乳', a: '120ml' }, { n: 'とろけるチーズ', a: '35g' }, { n: 'バター', a: '10g' }, { n: 'コンソメ', a: '小さじ1' }],
+          steps: ['ゆでたマカロニとブロッコリーを耐熱皿に入れます。', 'バター・牛乳・コンソメを温めてかけ、チーズをのせて焼きます。'] },
+        { id: 'yo-add-11', name: 'ガーリックシュリンプ風炒め', cat: '洋食', side: false, time: '9分',
+          ing: [{ n: '殻付きえび', a: '6尾' }, { n: 'レモン汁', a: '小さじ1' }, { n: 'オリーブオイル', a: '大さじ1' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['えびをオリーブオイルで炒め、塩・黒こしょうを振ります。', '仕上げにレモン汁を回しかけます。'] },
+        { id: 'yo-add-12', name: 'ズッキーニとベーコンのハーブソテー', cat: '洋食', side: false, time: '8分',
+          ing: [{ n: 'ズッキーニ', a: '1/2本' }, { n: 'ベーコン', a: '2枚' }, { n: 'オリーブオイル', a: '小さじ2' }, { n: 'ローズマリー', a: '少々' }, { n: '塩', a: '少々' }],
+          steps: ['輪切りズッキーニとベーコンをオリーブオイルで炒めます。', 'ローズマリーと塩で風味をつけます。'] },
+        { id: 'yo-add-13', name: 'カマンベールとトマトのオーブン・トースター焼き', cat: '洋食', side: false, time: '8分',
+          ing: [{ n: 'カマンベールチーズ', a: '1/2個' }, { n: 'ミニトマト', a: '4個' }, { n: 'フランスパン', a: '2切れ' }, { n: 'オリーブオイル', a: '小さじ1' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['カマンベールチーズとミニトマト・フランスパンを並べ、オリーブオイルと黒こしょうを振ります。', 'トースターでチーズがとろけるまで焼きます。'] },
+        { id: 'yo-add-14', name: '鶏むね肉のレモンバターソテー', cat: '洋食', side: false, time: '12分',
+          ing: [{ n: '鶏むね肉', a: '130g' }, { n: 'バター', a: '10g' }, { n: 'レモン汁', a: '小さじ2' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['そぎ切りにした鶏むね肉に塩・黒こしょうを振り、バターで焼きます。', '仕上げにレモン汁を絡めます。'] },
+        { id: 'yo-add-15', name: 'ポテトとベーコンのジャーマン風炒め', cat: '洋食', side: false, time: '11分',
+          ing: [{ n: 'じゃがいも', a: '1個' }, { n: 'ベーコン', a: '2枚' }, { n: '玉ねぎ', a: '1/5個' }, { n: 'オリーブオイル', a: '小さじ2' }, { n: 'マスタード', a: '小さじ1' }, { n: '塩', a: '少々' }],
+          steps: ['レンジ加熱したじゃがいもとベーコン・薄切り玉ねぎを炒めます。', 'マスタードと塩で味を整えます。'] },
+        { id: 'yo-add-16', name: 'モッツァレラとトマトのカプレーゼ風', cat: '洋食', side: false, time: '5分',
+          ing: [{ n: 'モッツァレラチーズ', a: '50g' }, { n: 'トマト', a: '1/2個' }, { n: 'オリーブオイル', a: '大さじ1/2' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['トマトとモッツァレラチーズをスライスして交互に並べます。', 'オリーブオイルと塩・黒こしょうをかけます。'] },
+        { id: 'yo-add-17', name: 'パセリ香るフレンチトースト風（1人分）', cat: '洋食', side: false, time: '10分',
+          ing: [{ n: '食パン', a: '1枚' }, { n: '卵', a: '1個' }, { n: '牛乳', a: '60ml' }, { n: '砂糖', a: '小さじ2' }, { n: 'バター', a: '10g' }],
+          steps: ['卵・牛乳・砂糖を混ぜた液に食パンを浸します。', 'バターを溶かしたフライパンで両面をこんがり焼きます。'] },
+        { id: 'yo-add-18', name: '白身魚（たら）のハーブムニエル風', cat: '洋食', side: false, time: '10分',
+          ing: [{ n: 'たら切り身', a: '1切れ' }, { n: 'バター', a: '10g' }, { n: 'レモン汁', a: '小さじ1' }, { n: 'タイム', a: '少々' }, { n: '塩', a: '少々' }],
+          steps: ['たらに塩とタイムを振り、薄力粉を軽くはたいてバターで焼きます。', '仕上げにレモン汁をかけます。'] },
+        { id: 'yo-add-19', name: 'ひよこ豆とトマトの洋風煮込み', cat: '洋食', side: false, time: '14分',
+          ing: [{ n: 'ひよこ豆水煮', a: '60g' }, { n: 'ホールトマト缶', a: '1/3缶' }, { n: '玉ねぎ', a: '1/4個' }, { n: 'コンソメ', a: '小さじ1' }, { n: 'オリーブオイル', a: '小さじ1' }],
+          steps: ['薄切り玉ねぎをオリーブオイルで炒め、ひよこ豆・ホールトマト缶・コンソメを加えて煮ます。'] },
+        { id: 'yo-add-20', name: 'ヨーグルトソースのチキンサラダボウル', cat: '洋食', side: false, time: '10分',
+          ing: [{ n: '鶏ささみ', a: '2本' }, { n: 'レタス', a: '2枚' }, { n: 'ミニトマト', a: '3個' }, { n: 'プレーンヨーグルト', a: '大さじ2' }, { n: 'レモン汁', a: '小さじ1' }, { n: '塩', a: '少々' }],
+          steps: ['レンジ加熱して裂いたささみとレタス・ミニトマトを器に盛ります。', 'ヨーグルト・レモン汁・塩を混ぜたソースをかけます。'] },
+        { id: 'sn-add-01', name: 'うずらの卵の味玉風おつまみ', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: 'うずらの卵', a: '6個' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['ゆでたうずらの卵の殻をむきます。', '醤油・みりん・ごま油を混ぜた調味液に浸します。'] },
+        { id: 'sn-add-02', name: 'がんもどきの焼きおつまみ', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: 'がんもどき', a: '1個' }, { n: '醤油', a: '小さじ2' }, { n: 'みりん', a: '小さじ1' }, { n: '万能ねぎ', a: '適量' }],
+          steps: ['がんもどきをフライパンで両面香ばしく焼き、ひと口大に切ります。', '醤油・みりんと万能ねぎを添えます。'] },
+        { id: 'sn-add-03', name: 'さば水煮缶と玉ねぎのマヨ和え', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: 'さば水煮缶', a: '1/2缶' }, { n: '玉ねぎ', a: '1/6個' }, { n: 'マヨネーズ', a: '大さじ1' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['薄切り玉ねぎと水気を切ったさば水煮缶をほぐして混ぜます。', 'マヨネーズと黒こしょうで和えます。'] },
+        { id: 'sn-add-04', name: '明太子とクリームチーズのディップ', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: '明太子', a: '20g' }, { n: 'クリームチーズ', a: '30g' }, { n: 'フランスパン', a: '2切れ' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['常温に戻したクリームチーズとほぐした明太子・黒こしょうを混ぜます。', 'スライスしたフランスパンにのせます。'] },
+        { id: 'sn-add-05', name: 'いかとセロリのさっぱり炒め', cat: 'おつまみ', side: true, time: '7分',
+          ing: [{ n: 'いか', a: '80g' }, { n: 'セロリ', a: '1/3本' }, { n: 'ごま油', a: '小さじ1.5' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['ひと口大のいかと斜め薄切りセロリをごま油でサッと炒めます。', '塩と黒こしょうで味を整えます。'] },
+        { id: 'sn-add-06', name: 'ほたて貝柱のバター醤油焼き', cat: 'おつまみ', side: true, time: '7分',
+          ing: [{ n: 'ほたて貝柱', a: '4個' }, { n: 'バター', a: '10g' }, { n: '醤油', a: '小さじ1.5' }],
+          steps: ['ほたて貝柱をバターで両面サッと焼きます。', '火を止めて醤油を絡めます。'] },
+        { id: 'sn-add-07', name: '魚肉ソーセージとピーマンのケチャップ炒め', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: '魚肉ソーセージ', a: '1本' }, { n: 'ピーマン', a: '2個' }, { n: 'ケチャップ', a: '大さじ1' }, { n: 'サラダ油', a: '小さじ1' }],
+          steps: ['魚肉ソーセージとピーマンを炒め、ケチャップを絡めます。'] },
+        { id: 'sn-add-08', name: 'フライドオニオン×冷奴おつまみ', cat: 'おつまみ', side: true, time: '3分',
+          ing: [{ n: '絹ごし豆腐', a: '1/2丁' }, { n: 'フライドオニオン', a: '大さじ1' }, { n: '醤油', a: '小さじ1.5' }, { n: 'ごま油', a: '小さじ1/2' }],
+          steps: ['絹ごし豆腐にフライドオニオンをのせ、醤油とごま油をかけます。'] },
+        { id: 'sn-add-09', name: '桜えびとキャベツのペペロン風炒め', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: '桜えび', a: '大さじ2' }, { n: 'キャベツ', a: '2枚' }, { n: 'オリーブオイル', a: '大さじ1/2' }, { n: '塩', a: '少々' }],
+          steps: ['ざく切りキャベツと桜えびをオリーブオイルで炒め、塩で味を整えます。'] },
+        { id: 'sn-add-10', name: 'ラムチョップのハーブソルト焼き', cat: 'おつまみ', side: true, time: '12分',
+          ing: [{ n: 'ラムチョップ', a: '2本' }, { n: 'ローズマリー', a: '少々' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }, { n: 'オリーブオイル', a: '小さじ1' }],
+          steps: ['ラムチョップに塩・黒こしょう・ローズマリーを振ります。', 'オリーブオイルで両面に焼き色をつけて火を通します。'] },
+        { id: 'sn-add-11', name: '合鴨ロースのスライス＆柚子胡椒', cat: 'おつまみ', side: true, time: '5分',
+          ing: [{ n: '合鴨ロース', a: '80g' }, { n: '長ねぎ', a: '1/5本' }, { n: '柚子胡椒', a: '少々' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['合鴨ロースを薄切りにし、千切り長ねぎを添えます。', '醤油と柚子胡椒を合わせていただきます。'] },
+        { id: 'sn-add-12', name: 'えのきとベーコンのくるくる焼き', cat: 'おつまみ', side: true, time: '7分',
+          ing: [{ n: 'えのき', a: '1/3パック' }, { n: 'ベーコン', a: '2枚' }, { n: '醤油', a: '小さじ1' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['えのきをベーコンで巻いてフライパンで焼きます。', '醤油と黒こしょうを絡めます。'] },
+        { id: 'sn-add-13', name: 'エリンギのバター醤油コロコロ焼き', cat: 'おつまみ', side: true, time: '7分',
+          ing: [{ n: 'エリンギ', a: '1本' }, { n: 'バター', a: '10g' }, { n: '醤油', a: '小さじ1.5' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['拍子切りまたは輪切りのエリンギをバターで炒めます。', '醤油と黒こしょうを絡めます。'] },
+        { id: 'sn-add-14', name: 'カリフラワーとツナのカレーマヨ和え', cat: 'おつまみ', side: true, time: '6分',
+          ing: [{ n: 'カリフラワー', a: '1/4株' }, { n: 'ツナ缶', a: '1/2缶' }, { n: 'マヨネーズ', a: '大さじ1' }, { n: 'カレー粉', a: '小さじ1/2' }],
+          steps: ['小房に分けてレンジ加熱したカリフラワーとツナを合わせます。', 'マヨネーズとカレー粉で和えます。'] },
+        { id: 'sn-add-15', name: '梅干し×きゅうり×しらすのさっぱり和え', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: 'きゅうり', a: '1本' }, { n: 'しらす干し', a: '20g' }, { n: '梅干し', a: '1個' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['たたいたきゅうりとたたいた梅干し・しらす干し・ごま油を和えます。'] },
+        { id: 'sn-add-16', name: '手羽先の甘辛焼き', cat: 'おつまみ', side: true, time: '14分',
+          ing: [{ n: '手羽先', a: '3本' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }, { n: '白すりごま', a: '少々' }],
+          steps: ['手羽先をフライパンでこんがり焼きます。', '醤油・みりん・砂糖を煮絡め、白ごまを振ります。'] },
+        { id: 'sn-add-17', name: '大豆水煮とウインナーのトマトケチャップ炒め', cat: 'おつまみ', side: true, time: '7分',
+          ing: [{ n: '大豆水煮', a: '50g' }, { n: 'ウインナー', a: '2本' }, { n: 'ケチャップ', a: '大さじ1' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['切ったウインナーと大豆水煮を炒め、ケチャップと黒こしょうを絡めます。'] },
+        { id: 'sn-add-18', name: 'レタスと韓国のりのチョレギ風サラダ', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: 'レタス', a: '2枚' }, { n: '韓国のり', a: '2枚' }, { n: 'ごま油', a: '小さじ2' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }, { n: '白すりごま', a: '小さじ1' }],
+          steps: ['ちぎったレタスにごま油・鶏ガラスープの素・白すりごまを和えます。', 'ちぎった韓国のりを散らします。'] },
+        { id: 'sn-add-19', name: 'かまぼこチーズの海苔巻きおつまみ', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: 'かまぼこ', a: '4切れ' }, { n: 'とろけるチーズ', a: '20g' }, { n: '焼きのり', a: '1/2枚' }, { n: '醤油', a: '小さじ1/2' }],
+          steps: ['かまぼことチーズを焼きのりで巻き、醤油を軽くつけます。'] },
+        { id: 'sn-add-20', name: 'とろろ昆布と豆腐の即席おつまみ汁', cat: 'おつまみ', side: true, time: '4分',
+          ing: [{ n: 'とろろ昆布', a: 'ひとつまみ' }, { n: '絹ごし豆腐', a: '1/4丁' }, { n: '醤油', a: '小さじ1' }, { n: '塩', a: '150ml' }],
+          steps: ['器にとろろ昆布と角切り豆腐を入れ、醤油と熱湯を注いで混ぜます。'] },
+        { id: 'sd-add-01', name: '小松菜と油揚げの煮浸し', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: '小松菜', a: '1/2束' }, { n: '油揚げ', a: '1/2枚' }, { n: 'めんつゆ', a: '大さじ1.5' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['ざく切り小松菜と短冊切り油揚げをめんつゆ・だしの素・水（100ml）でサッと煮ます。'] },
+        { id: 'sd-add-02', name: 'ひじきと大豆の煮物風', cat: '副菜', side: true, time: '12分',
+          ing: [{ n: '乾燥ひじき', a: '8g' }, { n: '大豆水煮', a: '50g' }, { n: 'にんじん', a: '2cm' }, { n: '醤油', a: '大さじ1' }, { n: 'みりん', a: '大さじ1' }, { n: '砂糖', a: '小さじ1' }],
+          steps: ['戻したひじき・大豆水煮・細切りにんじんを炒めます。', '調味料と水（100ml）を加えて煮含めます。'] },
+        { id: 'sd-add-03', name: 'ブロッコリーとミニトマトの塩レモン和え', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'ブロッコリー', a: '1/4株' }, { n: 'ミニトマト', a: '4個' }, { n: 'レモン汁', a: '小さじ1.5' }, { n: 'オリーブオイル', a: '小さじ2' }, { n: '塩', a: '少々' }],
+          steps: ['レンジ加熱したブロッコリーと半分に切ったミニトマトを合わせます。', 'レモン汁・オリーブオイル・塩で和えます。'] },
+        { id: 'sd-add-04', name: '白味噌仕立てのなめらかみそ汁（1人分）', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: '絹ごし豆腐', a: '1/4丁' }, { n: 'カットわかめ', a: '小さじ1.5' }, { n: '白味噌', a: '大さじ1' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['水（180ml）とだしの素・豆腐・わかめを温め、白味噌を溶き入れます。'] },
+        { id: 'sd-add-05', name: '赤味噌仕立ての根菜みそ汁風（1人分）', cat: '副菜', side: true, time: '9分',
+          ing: [{ n: '大根', a: '3cm' }, { n: 'にんじん', a: '2cm' }, { n: '赤味噌', a: '小さじ2' }, { n: 'だしの素', a: '小さじ1/2' }],
+          steps: ['薄切り大根とにんじんを水（180ml）とだしの素で煮て、赤味噌を溶き入れます。'] },
+        { id: 'sd-add-06', name: '豆乳と野菜のあったかスープ（1人分）', cat: '副菜', side: true, time: '8分',
+          ing: [{ n: '豆乳', a: '150ml' }, { n: 'キャベツ', a: '1枚' }, { n: 'コーン缶', a: '大さじ2' }, { n: 'コンソメ', a: '小さじ1' }, { n: '塩', a: '少々' }],
+          steps: ['キャベツとコーンを少量の水とコンソメで煮ます。', '豆乳を加えて沸騰直前まで温め、塩で味を整えます。'] },
+        { id: 'sd-add-07', name: '玄米ごはんに合うごま塩・昆布和え', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: '玄米ごはん', a: '1膳' }, { n: 'とろろ昆布', a: 'ひとつまみ' }, { n: '白すりごま', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1' }],
+          steps: ['温かい玄米ごはんに刻み昆布・白すりごま・醤油を混ぜます。'] },
+        { id: 'sd-add-08', name: 'パプリカとピーマンのカラフルナムル', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'パプリカ', a: '1/4個' }, { n: 'ピーマン', a: '2個' }, { n: 'ごま油', a: '小さじ1.5' }, { n: '鶏ガラスープの素', a: '小さじ1/2' }, { n: '白すりごま', a: '小さじ1' }],
+          steps: ['細切りにしたパプリカとピーマンをレンジ加熱して水気を切ります。', 'ごま油・鶏ガラスープの素・白すりごまで和えます。'] },
+        { id: 'sd-add-09', name: 'なすのレンジ南蛮風副菜', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'なす', a: '1本' }, { n: '酢', a: '小さじ2' }, { n: '醤油', a: '小さじ2' }, { n: '砂糖', a: '小さじ1' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['乱切りなすをレンジ加熱します。', '酢・醤油・砂糖・ごま油を混ぜた調味液と和えます。'] },
+        { id: 'sd-add-10', name: 'じゃがいもの粉チーズ焼き', cat: '副菜', side: true, time: '9分',
+          ing: [{ n: 'じゃがいも', a: '1個' }, { n: '粉チーズ', a: '大さじ1' }, { n: 'オリーブオイル', a: '小さじ1.5' }, { n: '塩', a: '少々' }],
+          steps: ['薄切りまたはひと口大のじゃがいもをレンジ加熱します。', 'オリーブオイルと粉チーズ・塩を絡めて焼きます。'] },
+        { id: 'sd-add-11', name: 'きのこたっぷりバターしょうゆ炒め', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: 'しめじ', a: '1/3パック' }, { n: 'えのき', a: '1/3パック' }, { n: 'エリンギ', a: '1/2本' }, { n: 'バター', a: '8g' }, { n: '醤油', a: '小さじ1.5' }],
+          steps: ['ほぐしたり切ったりしたきのこ類をバターで炒めます。', '仕上げに醤油を回しかけます。'] },
+        { id: 'sd-add-12', name: 'きゅうりとわかめの酢の物（1人分）', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'きゅうり', a: '1/2本' }, { n: 'カットわかめ', a: '小さじ1.5' }, { n: '酢', a: '大さじ1' }, { n: '砂糖', a: '小さじ1.5' }, { n: '醤油', a: '小さじ1/2' }],
+          steps: ['戻したわかめと薄切りきゅうりの水気を絞ります。', '酢・砂糖・醤油を合わせた甘酢で和えます。'] },
+        { id: 'sd-add-13', name: 'トマトとアボカドのわさび醤油和え', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: 'トマト', a: '1/2個' }, { n: 'アボカド', a: '1/2個' }, { n: '醤油', a: '小さじ1.5' }, { n: 'わさび', a: '少々' }, { n: 'オリーブオイル', a: '小さじ1' }],
+          steps: ['角切りにしたトマトとアボカドを器に盛ります。', 'わさび醤油とオリーブオイルを回しかけます。'] },
+        { id: 'sd-add-14', name: '白菜と油揚げのさっと煮', cat: '副菜', side: true, time: '8分',
+          ing: [{ n: '白菜', a: '2枚' }, { n: '油揚げ', a: '1/2枚' }, { n: 'だしの素', a: '小さじ1/2' }, { n: '醤油', a: '小さじ2' }, { n: 'みりん', a: '小さじ1' }],
+          steps: ['白菜と油揚げをだしと醤油・みりん（水100ml）でしんなりするまで煮ます。'] },
+        { id: 'sd-add-15', name: 'にんじんとレーズン・ごま風サラダ', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'にんじん', a: '1/3本' }, { n: '白すりごま', a: '小さじ2' }, { n: 'オリーブオイル', a: '小さじ1.5' }, { n: '酢', a: '小さじ1' }, { n: '砂糖', a: '小さじ1/2' }],
+          steps: ['千切りにんじんに塩もみして水気を切ります。', 'オリーブオイル・酢・砂糖・白すりごまで和えます。'] },
+        { id: 'sd-add-16', name: 'ほうれん草とコーンのバター炒め', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'ほうれん草', a: '1/2束' }, { n: 'コーン缶', a: '大さじ2' }, { n: 'バター', a: '8g' }, { n: '塩', a: '少々' }, { n: '黒こしょう', a: '少々' }],
+          steps: ['ほうれん草とコーンをバターで炒め、塩・黒こしょうで味を整えます。'] },
+        { id: 'sd-add-17', name: '長ねぎと油揚げの焼き浸し風', cat: '副菜', side: true, time: '7分',
+          ing: [{ n: '長ねぎ', a: '1/2本' }, { n: '油揚げ', a: '1/2枚' }, { n: 'めんつゆ', a: '大さじ1.5' }, { n: 'ごま油', a: '小さじ1' }],
+          steps: ['斜め切り長ねぎと油揚げをごま油で焼き、めんつゆと水（大さじ3）を絡めます。'] },
+        { id: 'sd-add-18', name: '枝豆ととうもろこし（コーン）の塩炒め', cat: '副菜', side: true, time: '5分',
+          ing: [{ n: '枝豆', a: '50g' }, { n: 'コーン缶', a: '大さじ2' }, { n: 'バター', a: '8g' }, { n: '塩', a: '少々' }],
+          steps: ['枝豆とコーンをバターでサッと炒め、塩で味を整えます。'] },
+        { id: 'sd-add-19', name: 'キャベツとハムのコールスロー風サラダ', cat: '副菜', side: true, time: '6分',
+          ing: [{ n: 'キャベツ', a: '2枚' }, { n: 'ハム', a: '2枚' }, { n: 'マヨネーズ', a: '大さじ1' }, { n: '酢', a: '小さじ1' }, { n: '塩', a: '少々' }],
+          steps: ['千切りキャベツと細切りハムを合わせます。', 'マヨネーズ・酢・塩で和えます。'] },
+        { id: 'sd-add-20', name: '里芋のゆずこしょうマヨ和え', cat: '副菜', side: true, time: '8分',
+          ing: [{ n: '里芋', a: '2個' }, { n: 'マヨネーズ', a: '大さじ1' }, { n: '柚子胡椒', a: '少々' }, { n: '醤油', a: '小さじ1/2' }],
+          steps: ['レンジ加熱した里芋をひと口大に切ります。', 'マヨネーズ・柚子胡椒・醤油で和えます。'] }
+      ];
 
-        els.categoryTabs.appendChild(btn);
-      });
-    }
+      var state = {
+        cat: CATEGORIES[0],
+        selected: {},
+        filter: 'all',
+        dishId: DISHES[0].id,
+        adIndex: 0,
+        stepsOpen: false
+      };
 
-    function renderChecklist() {
-      if (!els.ingredientChecklist || !els.selectedCountBadge) return;
-      els.selectedCountBadge.textContent = `選択中の在庫：${state.selectedIngredients.size}品`;
-      els.ingredientChecklist.innerHTML = '';
-
-      const filteredIngredients = INGREDIENTS.filter(
-        (item) => item.category === state.selectedCategory
-      );
-
-      filteredIngredients.forEach((item) => {
-        const name = item.name;
-        const isSelected = state.selectedIngredients.has(name);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.setAttribute('aria-pressed', String(isSelected));
-        btn.className = `ingredient-chip px-3.5 py-2 text-xs sm:text-sm cursor-pointer inline-flex items-center gap-1.5 ${
-          isSelected ? 'is-selected' : ''
-        }`;
-        btn.innerHTML = `
-          <span>${isSelected ? '✓' : '＋'}</span>
-          <span>${escapeHtml(name)}</span>
-        `;
-        btn.addEventListener('click', () => {
-          if (state.selectedIngredients.has(name)) {
-            state.selectedIngredients.delete(name);
-          } else {
-            state.selectedIngredients.add(name);
-          }
-          saveSelectedIngredients();
-          renderChecklist();
-          renderDishes();
-        });
-        els.ingredientChecklist.appendChild(btn);
-      });
-    }
-
-    function renderDishes() {
-      if (!els.dishList || !els.dishCountText) return;
-
-      const filtered = getFilteredEvaluatedDishes();
-      els.dishCountText.textContent = `${filtered.length}件表示（全${DISHES.length}品）`;
-      els.dishList.innerHTML = '';
-
-      filtered.forEach((entry) => {
-        const { dish, matchedCount, totalCount, matchRate, statusLabel, badgeClass } = entry;
-        const isActive = dish.id === state.selectedDishId;
-        const snackBadge = dish.isSideOrSnack
-          ? `<span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-semibold">おつまみ・副菜</span>`
-          : '';
-
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = `dish-card w-full text-left p-4 cursor-pointer block ${
-          isActive ? 'is-active' : ''
-        }`;
-        card.innerHTML = `
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                <span class="px-2 py-0.5 rounded bg-[var(--bg-accent-soft)] text-[var(--accent-primary)] text-[11px] font-bold">
-                  ${escapeHtml(dish.category)}
-                </span>
-                ${snackBadge}
-                <span class="text-[11px] text-[var(--text-muted)]">⏱ ${escapeHtml(dish.prepTime)}</span>
-              </div>
-              <h3 class="text-base font-bold text-[var(--text-primary)]">${escapeHtml(dish.name)}</h3>
-            </div>
-            <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">
-              ${escapeHtml(statusLabel)}
-            </span>
-          </div>
-          <div class="mt-3 pt-2.5 border-t border-[var(--border-color)]/70 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-            <span>マッチ率：<strong>${matchRate}%</strong>（${matchedCount}/${totalCount}品・調味料除く）</span>
-            <span class="font-semibold text-[var(--accent-primary)]">
-              1人分の材料を見る →
-            </span>
-          </div>
-        `;
-
-        card.addEventListener('click', () => {
-          state.selectedDishId = dish.id;
-          switchView('detail', { rerollAd: true });
-        });
-
-        els.dishList.appendChild(card);
-      });
-    }
-
-    function renderDishDetail() {
-      if (!els.dishDetailContainer) return;
-
-      const dish = DISHES.find((d) => d.id === state.selectedDishId) || DISHES[0];
-      if (!dish) return;
-
-      const info = evaluateDish(dish);
-      const missingSummaryText =
-        info.missingCount === 0
-          ? '足りない食材はありません（調味料は不足判定から除外・食材未選択でも作れる料理です）'
-          : `足りない食材（調味料除く）：${info.missing.map((m) => escapeHtml(m.name)).join('、')}`;
-
-      const itemsHtml = dish.ingredients
-        .map((ing) => {
-          const seasoningItem = isSeasoningItem(ing);
-          const hasIt = !seasoningItem && state.selectedIngredients.has(ing.name);
-
-          let statusBadge = '';
-          let rowHighlightClass = 'border-[var(--border-color)] bg-[var(--bg-surface)]';
-          if (seasoningItem) {
-            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)]">調味料（対象外）</span>`;
-          } else if (hasIt) {
-            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full badge-can-make">在庫あり</span>`;
-            rowHighlightClass = 'border-[var(--accent-secondary)]/40 bg-[var(--accent-secondary-soft)]/35';
-          } else {
-            statusBadge = `<span class="px-2 py-0.5 text-[11px] font-bold rounded-full badge-need-more">足りない食材</span>`;
-          }
-
-          return `
-            <li class="flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl border ${rowHighlightClass}">
-              <div class="flex items-center gap-2 flex-wrap min-w-0">
-                <span class="font-semibold text-sm text-[var(--text-primary)]">${escapeHtml(ing.name)}</span>
-                ${statusBadge}
-              </div>
-              <div class="shrink-0 text-right">
-                <span class="text-sm font-bold text-[var(--text-primary)]">
-                  ${escapeHtml(ing.amount)}
-                </span>
-              </div>
-            </li>
-          `;
-        })
-        .join('');
-
-      const snackLabel = dish.isSideOrSnack
-        ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bg-subtle)] text-[var(--text-secondary)]">おつまみ・副菜</span>`
-        : '';
-
-      els.dishDetailContainer.innerHTML = `
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div class="flex flex-wrap items-center gap-2 mb-1.5">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--bg-accent-soft)] text-[var(--accent-primary)]">
-                  ${escapeHtml(dish.category)}
-                </span>
-                ${snackLabel}
-                <span class="text-xs font-semibold text-[var(--text-secondary)]">
-                  ${escapeHtml(dish.servings || '1人分')}・目安 ${escapeHtml(dish.prepTime)}
-                </span>
-              </div>
-              <h3 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">${escapeHtml(dish.name)}</h3>
-            </div>
-            <span class="px-3 py-1 rounded-full text-xs font-bold ${info.badgeClass}">
-              ${escapeHtml(info.statusLabel)}
-            </span>
-          </div>
-
-          <div class="sub-panel p-3.5 space-y-1 text-xs">
-            <div class="text-[var(--text-secondary)]">
-              マッチ率：<strong class="text-[var(--text-primary)]">${info.matchRate}%</strong>（${info.matchedCount}/${info.totalCount}品・調味料除く）
-            </div>
-            <p class="font-semibold text-[var(--text-primary)]">${missingSummaryText}</p>
-          </div>
-
-          <div>
-            <h4 class="text-sm font-bold text-[var(--text-primary)] mb-2.5">
-              1人分に必要な材料・分量
-            </h4>
-            <ul class="space-y-2">
-              ${itemsHtml}
-            </ul>
-          </div>
-        </div>
-      `;
-
-      if (els.cookingStepsList) {
-        const steps = Array.isArray(dish.steps) && dish.steps.length > 0 ? dish.steps : buildDefaultSteps(dish);
-        els.cookingStepsList.innerHTML = steps
-          .map(
-            (stepText, idx) => `
-              <li class="flex items-start gap-2.5">
-                <span class="shrink-0 w-5 h-5 rounded-full bg-[var(--accent-primary)] text-white text-[11px] font-bold inline-flex items-center justify-center mt-0.5">
-                  ${idx + 1}
-                </span>
-                <span class="flex-1">${escapeHtml(stepText)}</span>
-              </li>
-            `
-          )
-          .join('');
+      function isSeasoning(name) {
+        return Boolean(SEASONINGS[name]);
       }
-    }
 
-    function pickRandomDish() {
-      const filtered = getFilteredEvaluatedDishes().map((entry) => entry.dish);
-      const pool = filtered.length > 0 ? filtered : DISHES;
-      const candidates = pool.length > 1 ? pool.filter((d) => d.id !== state.selectedDishId) : pool;
-      const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
-      state.selectedDishId = chosen.id;
-      hideNotice();
-      switchView('detail', { rerollAd: true });
-    }
+      function getSelectedCount() {
+        return Object.keys(state.selected).length;
+      }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+      function evalDish(d) {
+        var targets = d.ing.filter(function (x) { return !isSeasoning(x.n); });
+        var total = targets.length;
+        var matched = 0;
+        var missing = [];
+        for (var i = 0; i < targets.length; i++) {
+          if (state.selected[targets[i].n]) {
+            matched++;
+          } else {
+            missing.push(targets[i].n);
+          }
+        }
+        var missingCount = missing.length;
+        var rate = total > 0 ? Math.round((matched / total) * 100) : 100;
+        var statusText = missingCount === 0 ? '作れる' : 'あと' + missingCount + '品';
+        var statusCls = missingCount === 0 ? 'status-ok' : (missingCount <= 2 ? 'status-almost' : 'status-need');
+        return { total: total, matched: matched, missing: missing, missingCount: missingCount, rate: rate, statusText: statusText, statusCls: statusCls };
+      }
 
-    function bindEvents() {
-      const goBackToList = () => switchView('list');
-      els.headerBackBtn?.addEventListener('click', goBackToList);
-      els.backToListBtn?.addEventListener('click', goBackToList);
-      els.bottomBackToListBtn?.addEventListener('click', goBackToList);
-      els.closeNoticeBtn?.addEventListener('click', hideNotice);
+      function getFilteredDishes() {
+        var list = DISHES.map(function (d) { return { dish: d, info: evalDish(d) }; });
+        list.sort(function (a, b) {
+          if (a.info.missingCount !== b.info.missingCount) return a.info.missingCount - b.info.missingCount;
+          return a.info.total - b.info.total;
+        });
+        return list.filter(function (item) {
+          if (state.filter === 'can_or_almost') return item.info.missingCount <= 2;
+          if (state.filter === 'side_snack') return item.dish.side;
+          if (state.filter === 'few') return item.dish.ing.length <= 3 || item.info.total <= 2;
+          return true;
+        });
+      }
 
-      els.toggleStepsBtn?.addEventListener('click', () => {
-        setStepsVisibility(!state.stepsVisible, false);
-      });
+      function renderTabs() {
+        var box = document.getElementById('categoryTabs');
+        box.innerHTML = '';
+        CATEGORIES.forEach(function (c) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn ' + (state.cat === c ? 'btn-primary' : '');
+          b.textContent = c;
+          b.onclick = function () {
+            state.cat = c;
+            renderTabs();
+            renderChips();
+          };
+          box.appendChild(b);
+        });
+      }
 
-      els.clearAllBtn?.addEventListener('click', () => {
-        state.selectedIngredients.clear();
-        saveSelectedIngredients();
-        renderChecklist();
+      function renderChips() {
+        document.getElementById('countBadge').textContent = '選択中の在庫：' + getSelectedCount() + '品';
+        var box = document.getElementById('ingredientChips');
+        box.innerHTML = '';
+        INGREDIENTS.filter(function (x) { return x.cat === state.cat; }).forEach(function (item) {
+          var active = Boolean(state.selected[item.name]);
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'chip' + (active ? ' active' : '');
+          b.textContent = (active ? '✓ ' : '＋ ') + item.name;
+          b.onclick = function () {
+            if (state.selected[item.name]) {
+              delete state.selected[item.name];
+            } else {
+              state.selected[item.name] = 1;
+            }
+            renderChips();
+            renderDishes();
+          };
+          box.appendChild(b);
+        });
+      }
+
+      function renderDishes() {
+        document.getElementById('dishSectionTitle').textContent = '② 料理候補の一覧（全' + DISHES.length + '品）';
+        var list = getFilteredDishes();
+        document.getElementById('resultSummary').textContent = list.length + '件表示（全' + DISHES.length + '品）';
+        var grid = document.getElementById('dishGrid');
+        grid.innerHTML = '';
+        list.forEach(function (item) {
+          var d = item.dish;
+          var info = item.info;
+          var card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'dish-card';
+          card.innerHTML =
+            '<div class="dish-head">' +
+              '<div><span class="tag">' + d.cat + '</span>' + (d.side ? ' <span class="tag" style="background:#f8ead8;color:#78533b;">おつまみ・副菜</span>' : '') + '</div>' +
+              '<span class="' + info.statusCls + '">' + info.statusText + '</span>' +
+            '</div>' +
+            '<div class="dish-title">' + d.name + '</div>' +
+            '<div class="dish-meta"><span>⏱ ' + d.time + '</span><span>マッチ ' + info.rate + '%（' + info.matched + '/' + info.total + '品）</span></div>';
+          card.onclick = function () {
+            openDetail(d.id, true);
+          };
+          grid.appendChild(card);
+        });
+      }
+
+      function pickAd(excludeIdx) {
+        var pool = [];
+        for (var i = 0; i < ADS.length; i++) {
+          if (ADS.length <= 1 || i !== excludeIdx) pool.push(i);
+        }
+        var idx = pool[Math.floor(Math.random() * pool.length)];
+        state.adIndex = idx;
+        var ad = ADS[idx];
+
+        document.getElementById('adLink').href = ad.url;
+        document.getElementById('adIcon').textContent = ad.icon || '🍳';
+        document.getElementById('adSponsor').textContent = ad.sponsor;
+        document.getElementById('adTitle').textContent = ad.title;
+        document.getElementById('adDesc').textContent = ad.desc;
+
+        var imgEl = document.getElementById('adImg');
+        var fallbackEl = document.getElementById('adFallback');
+        if (ad.img) {
+          imgEl.style.display = 'none';
+          fallbackEl.style.display = 'flex';
+          imgEl.onload = function () {
+            imgEl.style.display = 'block';
+            fallbackEl.style.display = 'none';
+          };
+          imgEl.onerror = function () {
+            imgEl.style.display = 'none';
+            fallbackEl.style.display = 'flex';
+          };
+          imgEl.alt = ad.title;
+          imgEl.src = ad.img;
+        } else {
+          imgEl.style.display = 'none';
+          fallbackEl.style.display = 'flex';
+        }
+      }
+
+      function openDetail(dishId, rerollAd) {
+        state.dishId = dishId;
+        var d = DISHES.find(function (x) { return x.id === dishId; }) || DISHES[0];
+        var info = evalDish(d);
+
+        state.stepsOpen = false;
+        document.getElementById('stepsBox').classList.add('hidden');
+        document.getElementById('toggleStepsBtn').textContent = '📖 作り方を見る';
+
+        var missingMsg = info.missingCount === 0
+          ? '足りない食材はありません（調味料は不足判定から除外）'
+          : '足りない食材（調味料除く）：' + info.missing.join('、');
+
+        var ingHtml = d.ing.map(function (x) {
+          var badge = '';
+          if (isSeasoning(x.n)) {
+            badge = '<span class="status-need">調味料（対象外）</span>';
+          } else if (state.selected[x.n]) {
+            badge = '<span class="status-ok">在庫あり</span>';
+          } else {
+            badge = '<span class="status-almost">足りない食材</span>';
+          }
+          return '<li class="ing-item"><div><strong>' + x.n + '</strong> ' + badge + '</div><strong>' + x.a + '</strong></li>';
+        }).join('');
+
+        document.getElementById('detailBody').innerHTML =
+          '<div class="dish-head">' +
+            '<div><span class="tag">' + d.cat + '</span> <span style="font-size:12px;color:#78533b;">1人分・目安 ' + d.time + '</span><h2 style="font-size:20px;margin-top:4px;">' + d.name + '</h2></div>' +
+            '<span class="' + info.statusCls + '">' + info.statusText + '</span>' +
+          '</div>' +
+          '<p class="sub" style="margin-top:8px;">マッチ率：<strong>' + info.rate + '%</strong>（' + info.matched + '/' + info.total + '品・調味料除く） ／ ' + missingMsg + '</p>' +
+          '<ul class="ing-list">' + ingHtml + '</ul>';
+
+        document.getElementById('stepsList').innerHTML = d.steps.map(function (s) {
+          return '<li>' + s + '</li>';
+        }).join('');
+
+        if (rerollAd) pickAd(state.adIndex);
+
+        document.getElementById('listView').classList.add('hidden');
+        document.getElementById('detailView').classList.remove('hidden');
+        document.getElementById('topBackBtn').classList.remove('hidden');
+        window.scrollTo(0, 0);
+      }
+
+      function openList() {
+        document.getElementById('detailView').classList.add('hidden');
+        document.getElementById('listView').classList.remove('hidden');
+        document.getElementById('topBackBtn').classList.add('hidden');
+        renderChips();
         renderDishes();
-      });
+        window.scrollTo(0, 0);
+      }
 
-      els.filterButtons?.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const mode = btn.getAttribute('data-filter');
-          if (!mode) return;
-          state.filterMode = mode;
+      document.getElementById('clearBtn').onclick = function () {
+        state.selected = {};
+        renderChips();
+        renderDishes();
+      };
 
-          els.filterButtons.forEach((b) => {
-            const active = b.getAttribute('data-filter') === mode;
-            b.className = `filter-btn ${
-              active ? 'btn-primary' : 'btn-secondary'
-            } px-3 py-2 text-xs font-semibold cursor-pointer`;
+      document.getElementById('randomBtn').onclick = function () {
+        var pool = getFilteredDishes().map(function (x) { return x.dish; });
+        if (pool.length === 0) pool = DISHES;
+        var pick = pool[Math.floor(Math.random() * pool.length)];
+        openDetail(pick.id, true);
+      };
+
+      document.querySelectorAll('#filterBar button').forEach(function (btn) {
+        btn.onclick = function () {
+          state.filter = btn.getAttribute('data-filter');
+          document.querySelectorAll('#filterBar button').forEach(function (b) {
+            b.className = 'btn' + (b === btn ? ' btn-primary' : '');
           });
-
           renderDishes();
-        });
+        };
       });
 
-      els.randomDishBtn?.addEventListener('click', pickRandomDish);
+      document.getElementById('topBackBtn').onclick = openList;
+      document.getElementById('detailBackBtn').onclick = openList;
 
+      document.getElementById('toggleStepsBtn').onclick = function () {
+        state.stepsOpen = !state.stepsOpen;
+        document.getElementById('stepsBox').classList.toggle('hidden', !state.stepsOpen);
+        document.getElementById('toggleStepsBtn').textContent = state.stepsOpen ? '📖 作り方を隠す' : '📖 作り方を見る';
+      };
 
-    }
+      document.getElementById('rerollAdBtn').onclick = function () {
+        pickAd(state.adIndex);
+      };
 
-    window.addEventListener('DOMContentLoaded', () => {
-      try {
-        loadSavedIngredients();
-        bindEvents();
-        renderCategoryTabs();
-        renderChecklist();
-        renderDishes();
-        selectRandomAd(null);
-        switchView('list');
-      } catch (err) {
-        console.error('初期化エラー:', err);
-        showNotice('画面の初期化中に問題が発生しました。再読み込みをお試しください。');
-      }
-    });
+      renderTabs();
+      renderChips();
+      renderDishes();
+      pickAd(null);
+    })();
   </script>
 </body>
 </html>
